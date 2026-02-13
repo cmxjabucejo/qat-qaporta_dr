@@ -1,0 +1,19 @@
+{
+  "files": {
+    "main.css": "/static/css/main.0064d11b.css",
+    "main.js": "/static/js/main.dad160b1.js",
+    "static/js/238.ba9c6fd9.chunk.js": "/static/js/238.ba9c6fd9.chunk.js",
+    "static/js/453.8ab44547.chunk.js": "/static/js/453.8ab44547.chunk.js",
+    "static/media/cmxlogo-removebg-preview.png": "/static/media/cmxlogo-removebg-preview.e43c85b241de4c21aee0.png",
+    "static/media/download_icon.png": "/static/media/download_icon.5842b32493c587b80504.png",
+    "index.html": "/index.html",
+    "main.0064d11b.css.map": "/static/css/main.0064d11b.css.map",
+    "main.dad160b1.js.map": "/static/js/main.dad160b1.js.map",
+    "238.ba9c6fd9.chunk.js.map": "/static/js/238.ba9c6fd9.chunk.js.map",
+    "453.8ab44547.chunk.js.map": "/static/js/453.8ab44547.chunk.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.0064d11b.css",
+    "static/js/main.dad160b1.js"
+  ]
+}

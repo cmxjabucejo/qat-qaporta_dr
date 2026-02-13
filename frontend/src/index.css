@@ -1,0 +1,48 @@
+/* body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+} */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap");
+
+* {
+  font-family: "Inter", sans-serif;
+}
+
+@layer utilities {
+  .bg-custom-gradient {
+    background: linear-gradient(
+      338deg,
+      rgba(241, 241, 242, 1) 0%,
+      rgba(32, 118, 189, 1) 50%,
+      rgba(24, 45, 88, 1) 100%
+    );
+  }
+
+  .bg-linear-gradient {
+    background: linear-gradient(
+      180deg,
+      /* Top to bottom */ #ffffff 2%,
+      /* White */ #edf6fd 60%,
+      /* Light blue */ #91c9f6 98% /* Deeper blue */
+    );
+  }
+
+  /* Spinner animation */
+  .loader {
+    border-top-color: #2563eb; /* Tailwind blue-600 */
+  }
+}
