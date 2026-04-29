@@ -12,8 +12,9 @@ import AuditViewModal from "./AuditViewModal.jsx";
 import UserService from "../service/UserService";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
+import { apiFetch } from "../lib/apiFetch";
 
-const Home = () => {
+const Home = ({ user }) => {
   const navigate = useNavigate();
   const [userid, setUserId] = useState("");
   const [empid, setEmpId] = useState("");
@@ -32,6 +33,7 @@ const Home = () => {
   const [formNameOptions, setFormNameOptions] = useState([]);
   const [formNameFilter, setFormNameFilter] = useState(""); // "" = All Forms
   const [formNameQuery, setFormNameQuery] = useState(""); // free-typed query
+  const userRole = UserService.getCurrentUser()?.user_access_level;
 
   // inside Home component:
   const pollRef = useRef(null);
@@ -46,49 +48,54 @@ const Home = () => {
       .trim()
       .replace(/[\s._\-\/]+/g, " "); // "v1", "2.1", "2025" remain searchable
 
-  // useEffect(() => {
-  //   const storedUserId = localStorage.getItem("userid");
-  //   const storedUserName = localStorage.getItem("name");
-  //   const storedEmpID = localStorage.getItem("EMPLOYEEID");
-
-  //   setUserId(storedUserId);
-  //   setUserName(storedUserName);
-  //   setEmpId(storedEmpID);
-  // }, []);
-
-  // useEffect(() => {
-  //   if (!empid) return;
-
-  //   // fetch only once
-  //   fetchData(false);
-  // }, [empid]);
-
   useEffect(() => {
-    const storedUserId = localStorage.getItem("userid");
-    const storedUserName = localStorage.getItem("name");
-    const storedEmpID = localStorage.getItem("EMPLOYEEID");
+    const loadSession = async () => {
+      try {
+        const res = await apiFetch(`${SERVER_URL}/api/session`);
 
-    setUserId(storedUserId);
-    setUserName(storedUserName);
-    setEmpId(storedEmpID);
+        if (!res) return;
 
-    if (storedEmpID) {
-      fetchData(false); // Fetch immediately
-    }
+        const data = await res.json();
+
+        if (data.success && data.user) {
+          const u = data.user;
+
+          setUserId(u.email);
+          setUserName(u.NAME);
+          setEmpId(u.EMPLOYEEID);
+
+          // 🔥 fetch audits after session is confirmed
+          fetchData(false);
+        }
+      } catch (err) {
+        console.error("Session load error:", err);
+      }
+    };
+
+    loadSession();
   }, []);
 
   // replace your fetchData with this
+  // 🔥 SESSION-BASED FETCH (uses apiFetch)
   const fetchData = async (silent = false) => {
     if (!silent) setLoading(true);
-    try {
-      const response = await axios.get(`${SERVER_URL}/api/qaAuditData`);
-      if (Array.isArray(response.data)) {
-        console.log(`🔄 Server returned ${response.data.length} audit row(s).`);
-        setRows(response.data);
 
-        // Re-apply current filters to the newly fetched rows
+    try {
+      const res = await apiFetch(`${SERVER_URL}/api/qaAuditData`);
+
+      // 🔴 if session expired → apiFetch already triggered logout
+      if (!res) return;
+
+      const data = await res.json();
+
+      if (Array.isArray(data)) {
+        console.log(`🔄 Server returned ${data.length} audit row(s).`);
+
+        setRows(data);
+
+        // ✅ reapply filters
         filterData(
-          response.data,
+          data,
           searchQuery,
           startDate,
           endDate,
@@ -96,8 +103,10 @@ const Home = () => {
           formNameQuery,
         );
       } else {
-        console.error("Unexpected API response:", response.data);
+        console.error("Unexpected API response:", data);
+
         setRows([]);
+
         filterData(
           [],
           searchQuery,
@@ -108,7 +117,7 @@ const Home = () => {
         );
       }
     } catch (error) {
-      console.error("Error fetching data:", error);
+      console.error("❌ Error fetching data:", error);
     } finally {
       if (!silent) setLoading(false);
     }
@@ -215,7 +224,7 @@ const Home = () => {
     //   }
     // }
 
-    const userRole = localStorage.getItem("USER_ROLE");
+    const userRole = UserService.getCurrentUser()?.user_access_level;
 
     if (["Admin", "QA", "Manager", "TL"].includes(userRole)) {
       if (onlyMine) {
@@ -330,7 +339,7 @@ const Home = () => {
 
   return (
     <div className="flex flex-col h-screen bg-gray-100">
-      <Header userName={userName} userid={userid} pageTitle="Dashboard" />
+      <Header pageTitle="Dashboard" />
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
         <div className="relative h-full">
@@ -415,9 +424,7 @@ const Home = () => {
               ))}
             </select>
 
-            {["Admin", "QA", "Manager", "TL"].includes(
-              localStorage.getItem("USER_ROLE"),
-            ) && (
+            {["Admin", "QA", "Manager", "TL"].includes(userRole) && (
               <label className="flex items-center text-sm gap-2">
                 <input
                   type="checkbox"
@@ -429,9 +436,7 @@ const Home = () => {
               </label>
             )}
 
-            {["Admin", "QA", "Manager", "TL"].includes(
-              localStorage.getItem("USER_ROLE"),
-            ) && (
+            {["Admin", "QA", "Manager", "TL"].includes(userRole) && (
               <button
                 className="
       inline-flex flex-none items-center justify-center

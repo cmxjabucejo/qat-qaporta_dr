@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import logo from "../../assets/cmxlogo-removebg-preview.png";
 import { SERVER_URL } from "../lib/constants";
 import UserService from "../service/UserService";
+import { apiFetch } from "../lib/apiFetch";
 
 const Register = () => {
   const navigate = useNavigate();
@@ -32,9 +33,9 @@ const Register = () => {
     setIsSubmitting(true);
 
     try {
-      const registerRes = await fetch(`${SERVER_URL}/api/register`, {
+      // ✅ STEP 1: CHECK IF USER EXISTS
+      const registerRes = await apiFetch(`${SERVER_URL}/api/register`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: trimmedEmail,
           phone_num: trimmedPhone,
@@ -42,6 +43,8 @@ const Register = () => {
           lastname: trimmedLast,
         }),
       });
+
+      if (!registerRes) return;
 
       const data = await registerRes.json();
 
@@ -55,61 +58,49 @@ const Register = () => {
         return;
       }
 
-      if (registerRes.status === 202) {
-        // ✅ Manual registration — send OTP and proceed
+      // ✅ STEP 2: STORE USER DATA (needed for verify step)
+      localStorage.setItem(
+        "pendingUserData",
+        JSON.stringify({
+          firstname: trimmedFirst,
+          lastname: trimmedLast,
+          email: trimmedEmail,
+          phone_num: trimmedPhone,
+          middlename: "",
+        }),
+      );
 
-        // Save form data in localStorage for use after OTP
-        localStorage.setItem(
-          "pendingUserData",
-          JSON.stringify({
-            firstname: trimmedFirst,
-            lastname: trimmedLast,
-            email: trimmedEmail,
-            phone_num: trimmedPhone,
-            middlename: "", // Optional — will be included in final DB insert
-          })
-        );
+      localStorage.setItem("pendingFlow", "register");
 
-        const requestedDateTime = new Date();
-        const expiryDateTime = new Date(
-          requestedDateTime.getTime() + 5 * 60000
-        );
+      // ✅ STEP 3: CALL REGISTER OTP ENDPOINT
+      const otpRes = await apiFetch(`${SERVER_URL}/api/sendOTP-register`, {
+        method: "POST",
+        body: JSON.stringify({
+          emailAddress: trimmedEmail,
+        }),
+      });
 
-        // ✅ Request OTP correctly
-        const otpRes = await fetch(
-          `${SERVER_URL}/auth/send-otp`, // <-- FIX THIS ROUTE too!!
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              emailAddress: trimmedEmail,
-            }),
-          }
-        );
+      if (!otpRes) return;
 
-        if (!otpRes.ok) {
-          const errorText = await otpRes.text();
-          console.error("❌ OTP send failed:", otpRes.status, errorText);
-          setError("Failed to send OTP. Please try again.");
-          return;
-        }
+      const otpResult = await otpRes.json();
 
-        const otpResult = await otpRes.json();
-        localStorage.setItem("pendingOtpHashed", otpResult.otpHashed);
-        localStorage.setItem("pendingFlow", "register"); // 👈 ADD THIS LINE
-
-        navigate("/OtpVerification", {
-          state: {
-            emailAddress: trimmedEmail,
-            requestedDateTime,
-            expiryDateTime,
-            flow: "register", // 👈 add this
-          },
-        });
+      if (!otpRes.ok || !otpResult.success) {
+        setError(otpResult.message || "Failed to send OTP.");
         return;
       }
 
-      setError("Unexpected registration flow. Please try again.");
+      // ✅ STEP 4: STORE OTP SESSION DATA
+      localStorage.setItem("pendingChallengeId", otpResult.challengeId);
+      localStorage.setItem("pendingExpiryAt", otpResult.expiresAt);
+      localStorage.setItem("otpCooldownStart", Date.now());
+
+      // ✅ STEP 5: NAVIGATE WITH FLOW FLAG
+      navigate("/OtpVerification", {
+        state: {
+          emailAddress: trimmedEmail,
+          flow: "register", // 🔥 IMPORTANT
+        },
+      });
     } catch (err) {
       console.error("Registration error:", err);
       setError("An error occurred during registration.");

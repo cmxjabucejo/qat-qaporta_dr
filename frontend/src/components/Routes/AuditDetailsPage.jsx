@@ -6,6 +6,7 @@ import Footer from "../common/Footer.jsx";
 import Sidebar from "../common/Sidebar.jsx";
 import { SERVER_URL } from "../lib/constants.js";
 import UserService from "../service/UserService";
+import { apiFetch } from "../lib/apiFetch.js";
 
 const fallbackScale = { GREEN_MIN: 85, YELLOW_MIN: 80, RED_MAX: 70 };
 
@@ -53,23 +54,43 @@ const AuditDetailsPage = () => {
   const [signedMediaUrl, setSignedMediaUrl] = useState("");
   const [showImageZoom, setShowImageZoom] = useState(false);
 
-  // auth guard
-  // useEffect(() => {
-  //   if (!UserService.isAuthenticated()) {
-  //     const redirect = encodeURIComponent(location.pathname + location.search);
-  //     navigate(`/OauthLogin?redirect=${redirect}`, { replace: true });
-  //   }
-  // }, [location.pathname, location.search, navigate]);
+  const forceLogin =
+    new URLSearchParams(location.search).get("forceLogin") === "1";
 
+  /*
+  ========================================
+  🔐 FORCE LOGIN FOR DIRECT AUDIT LINKS
+  ========================================
+  */
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get("forceLogin") === "1") {
-      params.delete("forceLogin");
-      navigate(`${location.pathname}?${params.toString()}`, { replace: true });
-    }
-  }, []);
+    if (!forceLogin) return;
 
+    const enforceLogin = async () => {
+      try {
+        await UserService.logout();
+      } catch (err) {
+        console.error("Force logout failed:", err);
+      }
+
+      navigate("/OauthLogin", {
+        replace: true,
+        state: {
+          from: location.pathname + location.search,
+        },
+      });
+    };
+
+    enforceLogin();
+  }, [forceLogin, location.pathname, location.search, navigate]);
+
+  /*
+  ========================================
+  📦 LOAD AUDIT DATA
+  ========================================
+  */
   useEffect(() => {
+    if (forceLogin) return; // ✅ IMPORTANT: prevents audit from loading
+
     let alive = true;
 
     const load = async () => {
@@ -77,57 +98,67 @@ const AuditDetailsPage = () => {
         setLoading(true);
         setError("");
 
-        // ⬇️ get token and prepare header
-        const token = localStorage.getItem("token");
-        if (!token) {
-          // no token → force login and remember where we came from
-          navigate("/OauthLogin", { replace: true, state: { from: location } });
-          return;
-        }
-        const auth = { headers: { Authorization: `Bearer ${token}` } };
-
-        // 1) audit (protected)
-        const { data: auditRow } = await axios.get(
+        const auditRes = await apiFetch(
           `${SERVER_URL}/api/audit_by_id/${encodeURIComponent(id)}`,
-          auth
         );
-        if (!alive) return;
-        setAudit(auditRow);
 
-        if (auditRow?.MEDIA_S3_KEY) {
+        if (!auditRes) return;
+
+        const auditData = await auditRes.json();
+
+        if (!auditRes.ok) {
+          throw new Error(auditData?.message || "Failed to fetch audit");
+        }
+
+        if (!alive) return;
+        setAudit(auditData);
+
+        if (auditData?.MEDIA_S3_KEY) {
           try {
-            const { data } = await axios.get(
+            const mediaRes = await apiFetch(
               `${SERVER_URL}/api/media/${encodeURIComponent(
-                auditRow.MEDIA_S3_KEY
-              )}`
+                auditData.MEDIA_S3_KEY,
+              )}`,
             );
-            setSignedMediaUrl(data.url);
+
+            if (!mediaRes) return;
+
+            const mediaData = await mediaRes.json();
+
+            if (mediaRes.ok) {
+              setSignedMediaUrl(mediaData?.url || "");
+            }
           } catch (err) {
-            console.error("Failed to fetch signed media URL:", err);
+            console.error("❌ Failed to fetch media:", err);
+            setSignedMediaUrl("");
           }
         }
 
-        // 2) form meta (can also pass same header)
-        if (auditRow?.QA_FORM_NAME) {
-          const { data } = await axios.get(
+        if (auditData?.QA_FORM_NAME) {
+          const formRes = await apiFetch(
             `${SERVER_URL}/api/qa_form_by_name/${encodeURIComponent(
-              auditRow.QA_FORM_NAME
+              auditData.QA_FORM_NAME,
             )}`,
-            auth
           );
+
+          if (!formRes) return;
+
+          const formData = await formRes.json();
+
+          if (!formRes.ok) {
+            throw new Error(formData?.message || "Failed to fetch form");
+          }
+
           if (!alive) return;
-          setFormHeader(data.header);
-          setFormDetails(data.details);
+
+          setFormHeader(formData?.header || {});
+          setFormDetails(formData?.details || {});
         }
       } catch (err) {
-        console.error("Failed to load audit:", err);
-        if (err?.response?.status === 401) {
-          navigate("/Oauthlogin", { replace: true, state: { from: location } });
-          return;
-        }
+        console.error("❌ Failed to load audit:", err);
         setError(
-          err?.response?.data?.message ||
-            "Failed to load audit. It may not exist or you have no access."
+          err?.message ||
+            "Failed to load audit. It may not exist or you have no access.",
         );
       } finally {
         if (alive) setLoading(false);
@@ -135,14 +166,15 @@ const AuditDetailsPage = () => {
     };
 
     load();
+
     return () => {
       alive = false;
     };
-  }, [id, navigate, location]);
+  }, [id, forceLogin]);
 
   const qLookup = useMemo(
     () => parseFormDetails(formDetails || {}),
-    [formDetails]
+    [formDetails],
   );
 
   // Build table rows from any Qxxx fields present in audit
@@ -178,7 +210,7 @@ const AuditDetailsPage = () => {
     if (!audit) return 0;
     // count any *ZTP* result that equals "Flagged"
     return Object.entries(audit).filter(
-      ([k, v]) => /^Q\d{3}_RESULT$/.test(k) && String(v) === "Flagged"
+      ([k, v]) => /^Q\d{3}_RESULT$/.test(k) && String(v) === "Flagged",
     ).length;
   }, [audit]);
 
@@ -292,7 +324,7 @@ const AuditDetailsPage = () => {
                 <span
                   className={`font-bold text-xl ml-2 ${scoreClass(
                     score,
-                    formHeader
+                    formHeader,
                   )}`}
                 >
                   {Number.isFinite(score) ? `${score.toFixed(2)}%` : "—"}

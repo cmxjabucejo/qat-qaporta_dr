@@ -7,6 +7,7 @@ import cmxLogo from "../../assets/CMX.png";
 import logoutIcon from "../../assets/logout_icon.png";
 import { SERVER_URL } from "../lib/constants.js";
 import "./Header.css";
+import UserService from "../service/UserService.js";
 
 // Reusable Logout Modal
 const LogoutModal = ({ isVisible, onConfirm, onCancel }) => {
@@ -30,94 +31,121 @@ const LogoutModal = ({ isVisible, onConfirm, onCancel }) => {
   );
 };
 
-const Header = ({ userName = "User", userid, pageTitle = "Dashboard" }) => {
+const Header = ({ pageTitle = "Dashboard" }) => {
   const navigate = useNavigate();
   const [isHovered, setIsHovered] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isModalOpen, setModalOpen] = useState(false);
   const [isLogoutModalVisible, setIsLogoutModalVisible] = useState(false);
-  const [userRole, setUserRole] = useState("");
-  const [userId, setUserId] = useState("");
+  // const [userRole, setUserRole] = useState("");
+  // const [userId, setUserId] = useState("");
 
+  const [user, setUser] = useState({
+    name: "User",
+    email: "",
+    role: "",
+  });
+
+  // useEffect(() => {
+  //   // Retrieve stored values from localStorage
+  //   const storedUserRole = localStorage.getItem("role");
+  //   const storedUserId = localStorage.getItem("userid");
+
+  //   if (storedUserRole) setUserRole(storedUserRole);
+  //   if (storedUserId) setUserId(storedUserId);
+  // }, []);
+
+  /*
+  ========================================
+  👤 LOAD USER FROM SESSION STORAGE
+  ========================================
+  */
   useEffect(() => {
-    // Retrieve stored values from localStorage
-    const storedUserRole = localStorage.getItem("role");
-    const storedUserId = localStorage.getItem("userid");
+    const currentUser = UserService.getCurrentUser();
 
-    if (storedUserRole) setUserRole(storedUserRole);
-    if (storedUserId) setUserId(storedUserId);
+    if (currentUser) {
+      const fullName = `${currentUser.firstname || ""} ${
+        currentUser.lastname || ""
+      }`.trim();
+
+      setUser({
+        name: fullName || "User",
+        email: currentUser.email,
+        role: currentUser.user_access_level || "User",
+      });
+    }
   }, []);
 
-  const generateOTP = () => Math.floor(100000 + Math.random() * 900000);
-
-  const formatDateTime = (date) => {
-    const options = { hour: "2-digit", minute: "2-digit", second: "2-digit" };
-    return date.toLocaleTimeString(undefined, options);
-  };
-
-  const handleNavigateWithOTP = async (email) => {
+  /*
+  ========================================
+  🔐 CHANGE PASSWORD (OTP)
+  ========================================
+  */
+  const handleNavigateWithOTP = async () => {
     if (isProcessing) return;
 
     setIsProcessing(true);
-    const otp = generateOTP();
-    const now = new Date();
-    const expiryDateTime = new Date(now.getTime() + 5 * 60 * 1000);
-    const formattedRequestedDateTime = formatDateTime(now);
-    const formattedExpiryDateTime = formatDateTime(expiryDateTime);
 
     try {
-      const response = await fetch(`${SERVER_URL}/pwResetOTP`, {
+      const res = await fetch(`${SERVER_URL}/api/sendOTP`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
         body: JSON.stringify({
-          emailAddress: userid,
-          otp,
-          requestedDateTime: formattedRequestedDateTime,
-          expiryDateTime: formattedExpiryDateTime,
+          emailAddress: user.email,
         }),
       });
 
-      if (!response.ok)
-        throw new Error(`Failed to send OTP: ${response.statusText}`);
+      const data = await res.json();
 
-      navigate("/OTP-SECURE", {
-        state: {
-          emailAddress: email,
-          otp,
-          requestedDateTime: formattedRequestedDateTime,
-          expiryDateTime: formattedExpiryDateTime,
-        },
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Failed to send OTP");
+      }
+
+      // store challenge
+      localStorage.setItem("pendingChallengeId", data.challengeId);
+      localStorage.setItem("pendingEmail", user.email);
+      localStorage.setItem("pendingExpiryAt", data.expiresAt);
+
+      navigate("/OtpVerification", {
+        state: { emailAddress: user.email },
       });
-    } catch (error) {
-      console.error("Error sending OTP:", error);
-      alert("Failed to send OTP. Please try again.");
+    } catch (err) {
+      console.error("OTP error:", err);
+      alert("Failed to send OTP.");
     } finally {
       setIsProcessing(false);
     }
   };
 
+  /*
+  ========================================
+  🚪 LOGOUT (SESSION DESTROY)
+  ========================================
+  */
   const handleLogout = async () => {
-    const loggedInUserId = localStorage.getItem("userid");
-
-    if (!loggedInUserId) {
-      alert("User ID not found. Please log in again.");
-      return;
-    }
-
     try {
-      // ✅ Clear localStorage and navigate to login
-      localStorage.clear();
+      await fetch(`${SERVER_URL}/api/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+
+      UserService.logout(); // clear localStorage
+
       navigate("/OauthLogin");
-    } catch (error) {
-      console.error("❌ Logout Error:", error.response?.data || error.message);
-      alert(
-        `Failed to log out properly: ${
-          error.response?.data?.message || error.message
-        }`
-      );
+    } catch (err) {
+      console.error("❌ Logout Error:", err);
+      alert("Logout failed.");
     }
   };
 
+  /*
+  ========================================
+  🖱 CLICK OUTSIDE
+  ========================================
+  */
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (!event.target.closest(".user-info-wrapper")) {
@@ -126,11 +154,20 @@ const Header = ({ userName = "User", userid, pageTitle = "Dashboard" }) => {
     };
 
     document.addEventListener("mousedown", handleClickOutside);
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  /*
+  ========================================
+  UI
+  ========================================
+  */
+
+  /*
+========================================
+UI (SESSION-BASED)
+========================================
+*/
 
   return (
     <header className="dashboard-header">
@@ -141,7 +178,7 @@ const Header = ({ userName = "User", userid, pageTitle = "Dashboard" }) => {
           alignItems: "center",
         }}
       >
-        <img src={cmxLogo} alt="CMX Logo" className="logo-image " />
+        <img src={cmxLogo} alt="CMX Logo" className="logo-image" />
         <p
           style={{
             fontSize: "30px",
@@ -153,8 +190,11 @@ const Header = ({ userName = "User", userid, pageTitle = "Dashboard" }) => {
           Centralized Training and Quality Portal
         </p>
       </div>
+
       <div className="header-controls">
-        {/* User Info Dropdown */}
+        {/* =========================
+          👤 USER DROPDOWN
+      ========================= */}
         <div className="user-info-wrapper">
           <div
             className="user-info"
@@ -164,13 +204,14 @@ const Header = ({ userName = "User", userid, pageTitle = "Dashboard" }) => {
               src={profilePlaceholderIcon}
               alt="Profile Icon"
               className="profile-icon"
-              title={`Logged in as ${userRole.toUpperCase()}`}
+              title={`Logged in as ${user.role?.toUpperCase() || "USER"}`}
             />
+
             <span
               className="user-name"
-              title={`Logged in as ${userRole.toUpperCase()}`}
+              title={`Logged in as ${user.role?.toUpperCase() || "USER"}`}
             >
-              {userName}
+              {user.name || "User"}
             </span>
           </div>
 
@@ -179,12 +220,14 @@ const Header = ({ userName = "User", userid, pageTitle = "Dashboard" }) => {
               <div className="user-option" onClick={() => setModalOpen(true)}>
                 My Profile
               </div>
+
               <div
                 className={`user-option ${isProcessing ? "disabled" : ""}`}
-                onClick={() => !isProcessing && handleNavigateWithOTP(userid)}
+                onClick={() => !isProcessing && handleNavigateWithOTP()}
               >
                 {isProcessing ? "Requesting..." : "Change Password"}
               </div>
+
               <UserProfileModal
                 isOpen={isModalOpen}
                 onClose={() => setModalOpen(false)}
@@ -193,17 +236,21 @@ const Header = ({ userName = "User", userid, pageTitle = "Dashboard" }) => {
           )}
         </div>
 
-        {/* Logout Button */}
+        {/* =========================
+          🚪 LOGOUT BUTTON
+      ========================= */}
         <button
           className="logout-button"
-          title={`Log Out`}
+          title="Log Out"
           onClick={() => setIsLogoutModalVisible(true)}
         >
           <img src={logoutIcon} alt="Logout Icon" className="logout-icon" />
         </button>
       </div>
 
-      {/* Logout Modal */}
+      {/* =========================
+        🔴 LOGOUT MODAL
+    ========================= */}
       <LogoutModal
         isVisible={isLogoutModalVisible}
         onConfirm={handleLogout}

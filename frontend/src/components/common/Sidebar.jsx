@@ -1,6 +1,6 @@
-// src/components/common/Sidebar.js
 import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
+import UserService from "../service/UserService.js";
 import "./Sidebar.css";
 import "../../index.css";
 
@@ -8,11 +8,21 @@ const Sidebar = ({ isCollapsed }) => {
   const [showLinks, setShowLinks] = useState(false);
   const [role, setRole] = useState("");
 
-  // useEffect(() => {
-  //   const storedRole = localStorage.getItem("USER_ROLE");
-  //   setRole(storedRole);
-  // }, []);
+  /*
+  ========================================
+  🔐 GET ROLE FROM USER SERVICE ONLY
+  ========================================
+  */
+  useEffect(() => {
+    const user = UserService.getCurrentUser();
+    setRole(user?.user_access_level || "");
+  }, []);
 
+  /*
+  ========================================
+  🧭 SIDEBAR ANIMATION
+  ========================================
+  */
   useEffect(() => {
     let timer;
     if (!isCollapsed) {
@@ -23,16 +33,16 @@ const Sidebar = ({ isCollapsed }) => {
     return () => clearTimeout(timer);
   }, [isCollapsed]);
 
-  useEffect(() => {
-    const storedRole = localStorage.getItem("USER_ROLE");
-    setRole(storedRole);
-  }, []);
-
-  if (!role) return null; // Wait for USER_ROLE before rendering
+  /*
+  ========================================
+  ❗ BLOCK UNTIL ROLE IS READY
+  ========================================
+  */
+  if (!role) return null;
 
   return (
     <nav className={`sidebar ${isCollapsed ? "collapsed" : ""}`}>
-      <div className="sidebar-logo">{/* Add logo or branding */}</div>
+      <div className="sidebar-logo"></div>
 
       {!isCollapsed && showLinks && (
         <ul className="nav-links">
@@ -60,30 +70,30 @@ const Sidebar = ({ isCollapsed }) => {
             </li>
           )}
 
-          {["Admin"].includes(role) && (
-            <li className="nav-item text-left text-sm">
-              <NavLink
-                to="/form-creator"
-                className={({ isActive }) =>
-                  `nav-link ${isActive ? "active" : ""}`
-                }
-              >
-                Forms Catalog
-              </NavLink>
-            </li>
-          )}
+          {role === "Admin" && (
+            <>
+              <li className="nav-item text-left text-sm">
+                <NavLink
+                  to="/form-creator"
+                  className={({ isActive }) =>
+                    `nav-link ${isActive ? "active" : ""}`
+                  }
+                >
+                  Forms Catalog
+                </NavLink>
+              </li>
 
-          {["Admin"].includes(role) && (
-            <li className="nav-item text-left text-sm">
-              <NavLink
-                to="/admin"
-                className={({ isActive }) =>
-                  `nav-link ${isActive ? "active" : ""}`
-                }
-              >
-                Admin
-              </NavLink>
-            </li>
+              <li className="nav-item text-left text-sm">
+                <NavLink
+                  to="/admin"
+                  className={({ isActive }) =>
+                    `nav-link ${isActive ? "active" : ""}`
+                  }
+                >
+                  Admin
+                </NavLink>
+              </li>
+            </>
           )}
         </ul>
       )}
@@ -94,7 +104,7 @@ const Sidebar = ({ isCollapsed }) => {
             <p className="font-bold text-sm text-center w-11/12">
               CMX DR Centralized QA Portal
             </p>
-            <p className="text-xs mt-1 mb-1">Version 5.9.0</p>
+            <p className="text-xs mt-1 mb-1">Version 6.10.1</p>
           </div>
         )}
       </div>

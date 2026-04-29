@@ -4,6 +4,7 @@ import { SERVER_URL } from "../lib/constants.js";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { apiFetch } from "../lib/apiFetch.js";
 
 const initialFormData = {
   formName: "",
@@ -21,6 +22,7 @@ const CreateQAFormModal = ({
   onSuccess,
   userName,
   userId,
+  user,
 }) => {
   // const [userid, setUserId] = useState("");
   // const [userName, setUserName] = useState("");
@@ -78,13 +80,6 @@ const CreateQAFormModal = ({
       .filter(Boolean)
       .join("; ");
 
-  // useEffect(() => {
-  //   const storedUserId = localStorage.getItem("userid");
-  //   const storedUserName = localStorage.getItem("name");
-  //   setUserId(storedUserId);
-  //   setUserName(storedUserName);
-  // }, []);
-
   const [formData, setFormData] = useState(initialFormData);
 
   useEffect(() => {
@@ -92,12 +87,20 @@ const CreateQAFormModal = ({
 
     const fetchExistingFormNames = async () => {
       try {
-        const response = await axios.get(`${SERVER_URL}/api/qa_form_list`);
-        const names = response.data.map((row) =>
+        const res = await apiFetch(`${SERVER_URL}/api/qa_form_list?site=DR`);
+
+        // 🔴 session expired → apiFetch already handled it
+        if (!res) return;
+
+        const data = await res.json();
+
+        const names = (Array.isArray(data) ? data : []).map((row) =>
           row.QA_FORM_NAME?.toLowerCase()?.trim(),
         );
+
         setExistingFormNames(names);
-        // console.log("✅ Existing QA_FORM_NAMEs loaded:", names);
+
+        console.log("✅ Existing QA_FORM_NAMEs loaded:", names);
       } catch (error) {
         console.error("❌ Error fetching existing form names:", error);
       }
@@ -110,22 +113,30 @@ const CreateQAFormModal = ({
     formData.formName.toLowerCase().trim(),
   );
 
-  //Account, LOB and Task Selection
+  // Account, LOB and Task Selection
   const fetchAccountList = async () => {
     try {
-      const response = await fetch(`${SERVER_URL}/api/accountList`);
-      if (!response.ok) throw new Error("Failed to fetch account list");
+      const res = await apiFetch(`${SERVER_URL}/api/accountList`);
 
-      const data = await response.json();
+      // 🔴 session expired → apiFetch already handled it
+      if (!res) return;
 
-      // Extract unique accounts
+      if (!res.ok) throw new Error("Failed to fetch account list");
+
+      const data = await res.json();
+
+      // Extract unique accounts safely
       const uniqueAccounts = [
-        ...new Set(data.map((item) => item.ACCOUNT?.trim()).filter(Boolean)),
+        ...new Set(
+          (Array.isArray(data) ? data : [])
+            .map((item) => item.ACCOUNT?.trim())
+            .filter(Boolean),
+        ),
       ];
 
       setAccountOptions(uniqueAccounts);
     } catch (error) {
-      console.error("Error fetching account data:", error);
+      console.error("❌ Error fetching account data:", error);
       setAccountOptions([]);
     }
   };
@@ -299,19 +310,31 @@ const CreateQAFormModal = ({
 
     try {
       // 1️⃣ Save to db_qa_forms_list — still includes account/lob/task
-      const res1 = await axios.post(`${SERVER_URL}/api/qa_forms_list`, {
-        QA_FORM_NAME: formName,
-        ACCOUNT: selectedAccount,
-        LOB: selectedLob,
-        TASK: selectedTask,
-        CREATED_DATE: createdDate,
-        CREATED_BY: userName,
-        STATUS: "Active",
-        EMAIL_RECEIPIENT: serializeRecipients(recipients),
-        GREEN_MIN: Number(scoreScale.greenMin),
-        YELLOW_MIN: Number(scoreScale.yellowMin),
-        RED_MAX: Number(scoreScale.redMax),
+      const res1 = await apiFetch(`${SERVER_URL}/api/qa_forms_list`, {
+        method: "POST",
+        body: JSON.stringify({
+          QA_FORM_NAME: formName,
+          ACCOUNT: selectedAccount,
+          LOB: selectedLob,
+          TASK: selectedTask,
+          CREATED_DATE: createdDate,
+          CREATED_BY: userName,
+          STATUS: "Active",
+          EMAIL_RECEIPIENT: serializeRecipients(recipients),
+          GREEN_MIN: Number(scoreScale.greenMin),
+          YELLOW_MIN: Number(scoreScale.yellowMin),
+          RED_MAX: Number(scoreScale.redMax),
+        }),
       });
+
+      // 🔴 session expired
+      if (!res1) return;
+
+      const data1 = await res1.json();
+
+      if (!res1.ok) {
+        throw new Error(data1?.message || "Failed to save QA form list");
+      }
 
       // ✅ Log inserted QA Form info (from frontend perspective)
       console.log("✅ QA Form inserted with values (client-side):");
@@ -323,15 +346,12 @@ const CreateQAFormModal = ({
         CREATED_DATE: createdDate,
         CREATED_BY: userName?.trim(),
         STATUS: "Active",
-        SITE: res1.data.site || "N/A", // 🟩 from backend
+        SITE: data1.site || "N/A", // 🟩 from backend
         EMAIL_RECEIPIENT: serializeRecipients(recipients),
         GREEN_MIN: Number(scoreScale.greenMin) ?? null,
         YELLOW_MIN: Number(scoreScale.yellowMin) ?? null,
         RED_MAX: Number(scoreScale.redMax) ?? null,
       });
-
-      // Optional: log the fully matched backend name
-      console.log("🎯 Full matched DB name:", res1.data.matchedName);
 
       // 2️⃣ Prepare payload for db_qa_forms_table
       const fullPayload = {
@@ -373,8 +393,23 @@ const CreateQAFormModal = ({
         }
       });
 
-      // 3️⃣ Submit to db_qa_forms_table (no account/lob/task here)
-      await axios.post(`${SERVER_URL}/api/qa_forms_table`, fullPayload);
+      /*
+    ========================================
+    3️⃣ SAVE TO QA FORMS TABLE
+    ========================================
+    */
+      const res2 = await apiFetch(`${SERVER_URL}/api/qa_forms_table`, {
+        method: "POST",
+        body: JSON.stringify(fullPayload),
+      });
+
+      if (!res2) return;
+
+      const data2 = await res2.json();
+
+      if (!res2.ok) {
+        throw new Error(data2?.message || "Failed to save QA form table");
+      }
 
       toast.success("✅ QA Form created successfully!");
 

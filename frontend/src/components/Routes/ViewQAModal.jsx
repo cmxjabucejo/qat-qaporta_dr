@@ -2,6 +2,7 @@ import React, { Fragment, useEffect, useState } from "react";
 import { Dialog, Transition } from "@headlessui/react";
 import { SERVER_URL } from "../lib/constants";
 import { toast } from "react-toastify";
+import { apiFetch } from "../lib/apiFetch";
 
 // Group component fields like C01, C02, ..., ZTP
 const groupComponentFields = (flatData) => {
@@ -59,27 +60,29 @@ const ViewQAModal = ({ isOpen, onClose, formHeader, formDetails }) => {
     const confirm = window.confirm(
       `Are you sure you want to ${
         isCurrentlyDisabled ? "enable" : "disable"
-      } this form?`
+      } this form?`,
     );
     if (!confirm) return;
 
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${SERVER_URL}/api/qa_form_list/${encodeURIComponent(
-          formHeader.QA_FORM_NAME
+          formHeader.QA_FORM_NAME,
         )}/status`,
         {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: nextStatus }),
-        }
+        },
       );
 
+      if (!res) return; // session expired handled globally
+
+      const data = await res.json();
+
       if (res.ok) {
-        onClose(); // trigger refresh from parent
+        onClose();
       } else {
-        const data = await res.json();
-        alert(`❌ Failed: ${data.message}`);
+        alert(`❌ Failed: ${data.message || "Update failed"}`);
       }
     } catch (err) {
       console.error("❌ Error updating status:", err);
@@ -94,24 +97,26 @@ const ViewQAModal = ({ isOpen, onClose, formHeader, formDetails }) => {
     console.log(joinedReceipients);
 
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${SERVER_URL}/api/qa_form_list/updateFormReceipients`,
         {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             QA_FORM_NAME: formHeader.QA_FORM_NAME,
             EMAIL_RECEIPIENT: joinedReceipients,
           }),
-        }
+        },
       );
+
+      if (!res) return;
+
+      const data = await res.json();
 
       if (res.ok) {
         toast.success("✅ QA Form updated successfully!");
-        setIsEditing(false); // 👈 Exit edit mode after successful save
+        setIsEditing(false);
       } else {
-        const data = await res.json();
-        alert(`❌ Failed: ${data.message}`);
+        alert(`❌ Failed: ${data.message || "Update failed"}`);
       }
     } catch (err) {
       console.error("❌ Error updating status:", err);
@@ -232,7 +237,9 @@ const ViewQAModal = ({ isOpen, onClose, formHeader, formDetails }) => {
                                   className="bg-red-600 px-3 py-1 rounded-md text-white"
                                   onClick={() => {
                                     setRecipients((prev) =>
-                                      prev.filter((prev_item, _id) => _id !== i)
+                                      prev.filter(
+                                        (prev_item, _id) => _id !== i,
+                                      ),
                                     );
                                   }}
                                 >
@@ -298,17 +305,17 @@ const ViewQAModal = ({ isOpen, onClose, formHeader, formDetails }) => {
                           const matchPrefix = isZTP ? "C011_ZTP" : compKey;
 
                           const matchingQuestions = Object.entries(
-                            groupedData.__ALL || {}
+                            groupedData.__ALL || {},
                           )
                             .filter(([_, qData]) =>
                               (qData.QUESTION || "").startsWith(
-                                `${matchPrefix} -`
-                              )
+                                `${matchPrefix} -`,
+                              ),
                             )
                             .map(([_, qData]) => ({
                               question: (qData.QUESTION || "").replace(
                                 `${matchPrefix} -`,
-                                ""
+                                "",
                               ),
                               deduction:
                                 qData.PTS_DEDUCTIBLE || (isZTP ? "100" : "—"),

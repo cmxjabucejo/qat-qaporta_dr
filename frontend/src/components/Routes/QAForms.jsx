@@ -7,8 +7,9 @@ import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Select from "react-select";
+import { apiFetch } from "../lib/apiFetch.js";
 
-const QAForms = () => {
+const QAForms = ({ user }) => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [userid, setUserId] = useState("");
   const [userName, setUserName] = useState("");
@@ -105,12 +106,41 @@ const QAForms = () => {
     return grouped;
   };
 
+  useEffect(() => {
+    if (!user) return;
+
+    console.log("✅ USER FROM APP:", user);
+
+    // ✅ ID
+    setUserId(user.email || user.userEmail || "");
+
+    // ✅ NAME (match actual structure)
+    const finalName =
+      user.fullName ||
+      user.NAME ||
+      `${user.userFirstname || ""} ${user.userLastname || ""}`.trim() ||
+      user.email ||
+      user.userEmail ||
+      "";
+
+    setUserName(finalName);
+
+    console.log("🔥 FINAL EVALUATOR:", finalName);
+
+    // load data AFTER user is ready
+    fetchData();
+    fetchEmployees();
+    fetchSupervisors();
+  }, [user]);
+
   const fetchData = async () => {
     const toastId = "no-qa-forms-toast";
 
     try {
-      const response = await axios.get(`${SERVER_URL}/api/qa_form_list`);
-      const rawData = response.data;
+      const response = await apiFetch(`${SERVER_URL}/api/qa_form_list`);
+      // 🔥 IMPORTANT: handle expired session
+      if (!response) return;
+      const rawData = await response.json(); // ✅ FIX
 
       if (!Array.isArray(rawData) || rawData.length === 0) {
         if (!toast.isActive(toastId)) {
@@ -171,36 +201,46 @@ const QAForms = () => {
 
   const fetchEmployees = async () => {
     try {
-      const res = await axios.get(`${SERVER_URL}/api/employees`);
-      setAllEmployees(res.data);
+      const res = await apiFetch(`${SERVER_URL}/api/employees`);
+      if (!res) return;
+
+      const data = await res.json();
+
+      // 🔥 GUARANTEE ARRAY
+      const employees = Array.isArray(data)
+        ? data
+        : Array.isArray(data.data)
+          ? data.data
+          : [];
+
+      setAllEmployees(employees);
+
+      console.log("✅ Employees loaded:", employees.length);
     } catch (error) {
       console.error("❌ Error fetching employees:", error);
+      setAllEmployees([]); // fallback
     }
   };
 
-  useEffect(() => {
-    fetchData();
-    fetchEmployees();
-    const storedUserId = localStorage.getItem("userid");
-    const storedUserName = localStorage.getItem("name");
-    setUserId(storedUserId);
-    setUserName(storedUserName);
-  }, []);
-
   const fetchSupervisors = async () => {
     try {
-      const res = await axios.get(`${SERVER_URL}/api/supervisors`);
-      setAllSupervisors(res.data);
+      const res = await apiFetch(`${SERVER_URL}/api/supervisors`);
+      if (!res) return;
+
+      const data = await res.json();
+
+      // 🔥 GUARANTEE ARRAY
+      const supervisors = Array.isArray(data)
+        ? data
+        : Array.isArray(data.data)
+          ? data.data
+          : [];
+
+      setAllSupervisors(supervisors);
     } catch (error) {
       console.error("❌ Error fetching supervisors:", error);
     }
   };
-
-  useEffect(() => {
-    fetchData();
-    fetchEmployees();
-    fetchSupervisors(); // 👈 Add this line
-  }, []);
 
   const handleFormChange = (e) => {
     setIsFormGenerated(false);
@@ -324,16 +364,25 @@ const QAForms = () => {
 
     // 5. Load form
     try {
-      const { data } = await axios.get(
+      const res = await apiFetch(
         `${SERVER_URL}/api/qa_form_by_name/${encodeURIComponent(selectedForm)}`,
       );
 
-      setSelectedFormHeader(data.header);
-      setSelectedFormDetails(data.details);
+      if (!res) return; // session expired handled globally
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to load QA form");
+      }
+
+      // 🔥 SAFE ACCESS
+      setSelectedFormHeader(data?.header || {});
+      setSelectedFormDetails(data?.details || {});
       setIsFormGenerated(true);
     } catch (err) {
       console.error("❌ Failed to load form:", err);
-      toast.error("Failed to load QA form details.");
+      toast.error(err.message || "Failed to load QA form details.");
     }
   };
 
@@ -471,24 +520,12 @@ const QAForms = () => {
         `${SERVER_URL}/api/save_qa_audit`,
         formPayload,
         {
+          withCredentials: true,
           headers: {
             "Content-Type": "multipart/form-data",
           },
         },
       );
-
-      // Build the new toast message from backend counts
-      // const parts = [];
-      // if (Number(data.notifiedRecipients) > 0) {
-      //   parts.push(`Emailed ${data.notifiedRecipients} form recipient(s)`);
-      // } else {
-      //   parts.push("No form recipients configured");
-      // }
-      // if (Number(data.notifiedAgent) > 0) {
-      //   parts.push("emailed the agent");
-      // } else {
-      //   parts.push("agent email not found");
-      // }
 
       const notifiedRecipients = Number(data.notifiedRecipients || 0);
       const notifiedAgent = Number(data.notifiedAgent || 0);
@@ -527,13 +564,6 @@ const QAForms = () => {
       setIsSaving(false);
     }
   };
-
-  useEffect(() => {
-    if (allEmployees.length) {
-      console.log("🔍 allEmployees:", allEmployees);
-      console.log("🔍 selectedFormAccount:", selectedFormAccount);
-    }
-  }, [allEmployees, selectedFormAccount]);
 
   const resetForm = () => {
     setIsFormGenerated(false);
@@ -579,9 +609,9 @@ const QAForms = () => {
     return !(manualSupervisorName && manualSupervisorId);
   })();
 
-  const selectedEmp = allEmployees.find(
-    (emp) => emp.employeeId === selectedEmployeeId,
-  );
+  const selectedEmp = Array.isArray(allEmployees)
+    ? allEmployees.find((emp) => emp.employeeId === selectedEmployeeId)
+    : null;
 
   const getScoreColor = (score, header) => {
     const green = Number(header?.GREEN_MIN ?? 95);
@@ -675,8 +705,8 @@ const QAForms = () => {
                     disabled={isFormGenerated}
                   >
                     <option value="">-- Select --</option>
-                    {allEmployees
-                      .slice() // to avoid mutating the original array
+                    {(allEmployees || [])
+                      .slice()
                       .sort((a, b) =>
                         a.employee_name.localeCompare(b.employee_name),
                       )
@@ -749,17 +779,13 @@ const QAForms = () => {
                     >
                       -- Select --
                     </option>
-                    {allSupervisors
+                    {(allSupervisors || [])
                       .slice()
                       .sort((a, b) =>
                         a.employee_name.localeCompare(b.employee_name),
                       )
                       .map((sup) => (
-                        <option
-                          key={sup.employeeId}
-                          value={sup.employeeId}
-                          style={{ padding: "0.5rem", height: "2rem" }}
-                        >
+                        <option key={sup.employeeId} value={sup.employeeId}>
                           {sup.employee_name}
                         </option>
                       ))}

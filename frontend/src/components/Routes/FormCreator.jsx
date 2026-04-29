@@ -7,12 +7,13 @@ import axios from "axios";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { SERVER_URL } from "../lib/constants.js";
+import { apiFetch } from "../lib/apiFetch.js";
 import searchIcon from "../../assets/search_symbol.png";
 import downloadIcon from "../../assets/download_icon.png";
 import CreateQAFormModal from "./CreateQAFormModal";
 import ViewQAModal from "./ViewQAModal";
 
-const FormCreator = () => {
+const FormCreator = ({ user }) => {
   const navigate = useNavigate();
   const [userid, setUserId] = useState("");
   const [userName, setUserName] = useState("");
@@ -42,14 +43,16 @@ const FormCreator = () => {
 
   const fetchData = async () => {
     const toastId = "no-qa-forms-toast";
-    try {
-      // If you want DR only, leave as-is; if you need PH, use site: 'PH'
-      const response = await axios.get(`${SERVER_URL}/api/qa_form_list`, {
-        params: { site: "DR" },
-      });
-      const rawData = response.data;
 
-      if (Array.isArray(rawData) && rawData.length === 0) {
+    try {
+      const res = await apiFetch(`${SERVER_URL}/api/qa_form_list?site=DR`);
+
+      // 🔴 session expired → apiFetch already handled redirect
+      if (!res) return;
+
+      const rawData = await res.json();
+
+      if (!Array.isArray(rawData) || rawData.length === 0) {
         if (!toast.isActive(toastId)) {
           toast.info("No Existing QA Forms", { toastId });
         }
@@ -67,7 +70,6 @@ const FormCreator = () => {
       };
 
       const mappedRows = rawData.map((row) => ({
-        // spread first; explicit values below override
         ...row,
         QA_FORM_NAME: row.QA_FORM_NAME ?? "",
         ACCOUNT: row.ACCOUNT ?? "",
@@ -76,37 +78,56 @@ const FormCreator = () => {
         CREATED_DATE: row.CREATED_DATE ?? null,
         CREATED_BY: row.CREATED_BY ?? "",
         STATUS: row.STATUS ?? "",
-        EMAIL_RECEIPIENT: row.EMAIL_RECEIPIENT ?? "", // 👈 this is what we show
-        // ⬇️ new cols
+        EMAIL_RECEIPIENT: row.EMAIL_RECEIPIENT ?? "",
         GREEN_MIN: row.GREEN_MIN ?? 85,
         YELLOW_MIN: row.YELLOW_MIN ?? 80,
         RED_MAX: row.RED_MAX ?? 70,
       }));
 
       const deduped = dedupByFormName(mappedRows);
+
       setRows(deduped);
       setFilteredRows(deduped);
 
-      // quick sanity check in console
-      if (mappedRows?.[0]) {
-        // eslint-disable-next-line no-console
-        console.log("Sample row keys:", Object.keys(mappedRows[0]));
-        console.log("Sample EMAIL_RECEIPIENT:", mappedRows[0].EMAIL_RECEIPIENT);
-      }
+      console.log("✅ QA Forms loaded:", deduped.length);
     } catch (error) {
       console.error("❌ Error fetching QA forms:", error);
       toast.error("Failed to fetch QA forms");
     }
   };
 
-  useEffect(() => {
-    fetchData();
+  // useEffect(() => {
+  //   fetchData();
 
-    const storedUserId = localStorage.getItem("userid");
-    const storedUserName = localStorage.getItem("name");
-    setUserId(storedUserId);
-    setUserName(storedUserName);
-  }, []);
+  //   const storedUserId = localStorage.getItem("userid");
+  //   const storedUserName = localStorage.getItem("name");
+  //   setUserId(storedUserId);
+  //   setUserName(storedUserName);
+  // }, []);
+
+  useEffect(() => {
+    if (!user) return;
+
+    console.log("✅ FormCreator USER:", user);
+
+    // ✅ ID
+    setUserId(user.email || user.userEmail || "");
+
+    // ✅ NAME (match your real structure)
+    const finalName =
+      user.fullName ||
+      user.NAME ||
+      `${user.userFirstname || ""} ${user.userLastname || ""}`.trim() ||
+      user.email ||
+      "";
+
+    setUserName(finalName);
+
+    console.log("🔥 FormCreator NAME:", finalName);
+
+    // fetch data AFTER user is ready
+    fetchData();
+  }, [user]);
 
   const handleSearchQueryChange = (e) => {
     const query = e.target.value.toLowerCase();
@@ -122,16 +143,21 @@ const FormCreator = () => {
         (row.EMAIL_RECEIPIENT || "").toLowerCase().includes(query) ||
         (row.GREEN_MIN ?? "").toString().includes(query) ||
         (row.YELLOW_MIN ?? "").toString().includes(query) ||
-        (row.RED_MAX ?? "").toString().includes(query)
+        (row.RED_MAX ?? "").toString().includes(query),
     );
     setFilteredRows(filtered);
   };
 
   const handleRowDoubleClick = async (qaFormName) => {
     try {
-      const { data } = await axios.get(
-        `${SERVER_URL}/api/qa_form_by_name/${encodeURIComponent(qaFormName)}`
+      const res = await apiFetch(
+        `${SERVER_URL}/api/qa_form_by_name/${encodeURIComponent(qaFormName)}`,
       );
+
+      // 🔴 session expired → apiFetch already handled it
+      if (!res) return;
+
+      const data = await res.json();
 
       // backend returns { header, details }
       setSelectedFormHeader(data.header);
@@ -203,7 +229,10 @@ const FormCreator = () => {
               onClose={() => setShowModal(false)}
               onSuccess={() => {
                 setShowModal(false); // close modal
-                fetchData(); // refresh form list
+                // 👇 wait for modal state to settle
+                setTimeout(() => {
+                  fetchData();
+                }, 0); // refresh form list
               }}
               userName={userName} // ✅ Pass down explicitly
               userId={userid} // (optional, for future use)
@@ -261,7 +290,7 @@ const FormCreator = () => {
                                   year: "numeric",
                                   month: "2-digit",
                                   day: "2-digit",
-                                }
+                                },
                               )
                             : "—"}
                         </td>

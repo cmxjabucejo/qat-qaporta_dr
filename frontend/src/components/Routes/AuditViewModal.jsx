@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { SERVER_URL } from "../lib/constants";
 import axios from "axios";
 import UserService from "../service/UserService";
+import { apiFetch } from "../lib/apiFetch";
 
 const groupComponentFields = (flatData) => {
   const grouped = {};
@@ -47,17 +48,29 @@ const AuditViewModal = ({ audit, onClose }) => {
 
   useEffect(() => {
     const fetchSignedUrl = async () => {
-      if (!auditDetails?.MEDIA_S3_KEY) return;
+      if (!auditDetails?.MEDIA_S3_KEY) {
+        setSignedMediaUrl("");
+        return;
+      }
 
       try {
-        const res = await axios.get(
+        const res = await apiFetch(
           `${SERVER_URL}/api/media/${encodeURIComponent(
-            auditDetails.MEDIA_S3_KEY
-          )}`
+            auditDetails.MEDIA_S3_KEY,
+          )}`,
         );
-        setSignedMediaUrl(res.data.url);
+
+        if (!res) return; // session expired handled globally
+
+        const data = await res.json();
+
+        if (res.ok) {
+          setSignedMediaUrl(data?.url || "");
+        } else {
+          throw new Error(data?.error || "Failed to fetch media URL");
+        }
       } catch (err) {
-        console.error("Failed to get signed media URL:", err);
+        console.error("❌ Failed to get signed media URL:", err);
         setSignedMediaUrl(""); // fallback
       }
     };
@@ -68,7 +81,7 @@ const AuditViewModal = ({ audit, onClose }) => {
   //Helper to get supervisor name
   const getSupervisorName = (id) => {
     const match = supervisors.find(
-      (sup) => sup.employeeId.toString() === id?.toString()
+      (sup) => sup.employeeId.toString() === id?.toString(),
     );
     return match?.employee_name || "—";
   };
@@ -82,17 +95,19 @@ const AuditViewModal = ({ audit, onClose }) => {
       if (!QA_FORM_NAME) return;
       try {
         setIsFormLoading(true);
-        const res = await fetch(
-          `${SERVER_URL}/api/qa_form_by_name/${encodeURIComponent(
-            QA_FORM_NAME
-          )}`
+        const res = await apiFetch(
+          `${SERVER_URL}/api/qa_form_by_name/${encodeURIComponent(QA_FORM_NAME)}`,
         );
+
+        if (!res) return;
+
         const data = await res.json();
+
         if (res.ok) {
           setFormMeta(data.header);
           setFormDetails(data.details);
         } else {
-          console.error("❌ Failed to fetch form data:", data);
+          throw new Error(data?.message || "Failed to fetch form data");
         }
       } catch (err) {
         console.error("❌ Error fetching form data:", err);
@@ -108,12 +123,16 @@ const AuditViewModal = ({ audit, onClose }) => {
     if (!ID) return;
     try {
       setIsFormLoading(true);
-      const res = await fetch(`${SERVER_URL}/api/audit_by_id/${ID}`);
+      const res = await apiFetch(`${SERVER_URL}/api/audit_by_id/${ID}`);
+
+      if (!res) return;
+
       const data = await res.json();
+
       if (res.ok) {
         setAuditDetails(data);
       } else {
-        console.error("Failed to fetch audit:", data);
+        throw new Error(data?.message || "Failed to fetch audit");
       }
     } catch (err) {
       console.error("Error fetching audit:", err);
@@ -129,10 +148,13 @@ const AuditViewModal = ({ audit, onClose }) => {
   useEffect(() => {
     const fetchSupervisors = async () => {
       try {
-        const res = await fetch("/api/supervisors");
+        const res = await apiFetch(`${SERVER_URL}/api/supervisors`);
+
+        if (!res) return;
+
         const data = await res.json();
-        console.log("✅ Supervisors fetched:", data); // ✅ DEBUG HERE
-        setSupervisors(data);
+
+        setSupervisors(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error("Error fetching supervisors:", error);
       }
@@ -153,14 +175,23 @@ const AuditViewModal = ({ audit, onClose }) => {
 
   const handleAcknowledge = async (auditId) => {
     try {
-      await axios.post(`${SERVER_URL}/api/audit_status`, {
-        auditId,
-        STATUS: "Acknowledged",
-        DISPUTE_REASON: "",
+      const res = await apiFetch(`${SERVER_URL}/api/audit_status`, {
+        method: "POST",
+        body: JSON.stringify({
+          auditId,
+          STATUS: "Acknowledged",
+          DISPUTE_REASON: "",
+        }),
       });
-      console.log("Audit acknowledged successfully.");
 
-      // ✅ After successful acknowledgement, re-fetch the updated audit
+      if (!res) return;
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to acknowledge");
+      }
+
       fetchAuditData();
     } catch (error) {
       console.error("Acknowledgement failed:", error);
@@ -173,12 +204,23 @@ const AuditViewModal = ({ audit, onClose }) => {
       return;
     }
     try {
-      await axios.post(`${SERVER_URL}/api/audit_status`, {
-        auditId: ID,
-        STATUS: "For Dispute",
-        DISPUTE_REASON: disputeReason.trim(), // Include reason
+      const res = await apiFetch(`${SERVER_URL}/api/audit_status`, {
+        method: "POST",
+        body: JSON.stringify({
+          auditId: ID,
+          STATUS: "For Dispute",
+          DISPUTE_REASON: disputeReason.trim(),
+        }),
       });
-      console.log("Dispute submitted successfully.");
+
+      if (!res) return;
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Dispute failed");
+      }
+
       setShowDisputeModal(false);
       setDisputeReason("");
       fetchAuditData();
@@ -193,15 +235,26 @@ const AuditViewModal = ({ audit, onClose }) => {
       return;
     }
     try {
-      await axios.post(`${SERVER_URL}/api/dispute_disposition`, {
-        auditId: ID,
-        STATUS: "Valid Dispute",
-        DISPUTE_DISPOSITION: dispositionReason.trim(), // Correct field
+      const res = await apiFetch(`${SERVER_URL}/api/dispute_disposition`, {
+        method: "POST",
+        body: JSON.stringify({
+          auditId: ID,
+          STATUS: "Valid Dispute", // or "Invalid Dispute"
+          DISPUTE_DISPOSITION: dispositionReason.trim(),
+        }),
       });
-      console.log("Dispute disposition submitted successfully.");
-      setShowDispositionModal(false); // ❗ Should hide the *Disposition* modal, not Dispute modal
-      setDispositionReason(""); // Clear the disposition reason
-      fetchAuditData(); // Refresh the audit details
+
+      if (!res) return;
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Disposition failed");
+      }
+
+      setShowDispositionModal(false);
+      setDispositionReason("");
+      fetchAuditData();
     } catch (error) {
       console.error("Disposition failed:", error);
     }
@@ -215,15 +268,26 @@ const AuditViewModal = ({ audit, onClose }) => {
     }
 
     try {
-      await axios.post(`${SERVER_URL}/api/dispute_disposition`, {
-        auditId: ID,
-        STATUS: "Invalid Dispute",
-        DISPUTE_DISPOSITION: dispositionReason.trim(), // Correct field
+      const res = await apiFetch(`${SERVER_URL}/api/dispute_disposition`, {
+        method: "POST",
+        body: JSON.stringify({
+          auditId: ID,
+          STATUS: "Invalid Dispute", // or "Invalid Dispute"
+          DISPUTE_DISPOSITION: dispositionReason.trim(),
+        }),
       });
-      console.log("Dispute disposition submitted successfully.");
-      setShowDispositionModal(false); // ❗ Should hide the *Disposition* modal, not Dispute modal
-      setDispositionReason(""); // Clear the disposition reason
-      fetchAuditData(); // Refresh the audit details
+
+      if (!res) return;
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Disposition failed");
+      }
+
+      setShowDispositionModal(false);
+      setDispositionReason("");
+      fetchAuditData();
     } catch (error) {
       console.error("Disposition failed:", error);
     }
@@ -233,16 +297,29 @@ const AuditViewModal = ({ audit, onClose }) => {
     if (!ID) return;
 
     try {
-      await axios.post(`${SERVER_URL}/api/audit_status`, {
-        auditId: ID,
-        STATUS: newStatus,
-        DISPUTE_REASON: "",
+      const res = await apiFetch(`${SERVER_URL}/api/audit_status`, {
+        method: "POST",
+        body: JSON.stringify({
+          auditId: ID,
+          STATUS: newStatus,
+          DISPUTE_REASON: "",
+        }),
       });
-      console.log("Status updated to:", newStatus);
-      fetchAuditData();
+
+      if (!res) return; // session expired handled globally
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to update status");
+      }
+
+      console.log("✅ Status updated to:", newStatus);
+
+      fetchAuditData(); // refresh UI
     } catch (error) {
-      console.error("Failed to update status", error);
-      alert("Error updating status. Check console for details.");
+      console.error("❌ Failed to update status:", error);
+      alert(error.message || "Error updating status.");
     }
   };
 
@@ -251,7 +328,8 @@ const AuditViewModal = ({ audit, onClose }) => {
       <div className="bg-white w-full max-w-7xl p-6 rounded-lg shadow-lg overflow-auto max-h-[95vh] relative">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-lg">
-            QA FORM NAME: <strong>{auditDetails.QA_FORM_NAME || "—"}</strong>{" "}
+            QA FORM NAME:{" "}
+            <strong>{auditDetails.QA_FORM_NAME || "—"}</strong>{" "}
           </h2>
           <div className="flex justify-between items-start mb-3 space-x-4">
             {/* {(auditDetails?.STATUS === "Pending Acknowledgement" ||
@@ -292,12 +370,26 @@ const AuditViewModal = ({ audit, onClose }) => {
               <button
                 onClick={async () => {
                   const confirmDelete = window.confirm(
-                    "Are you sure you want to delete this audit?"
+                    "Are you sure you want to delete this audit?",
                   );
                   if (!confirmDelete) return;
 
                   try {
-                    await axios.delete(`${SERVER_URL}/api/audit/${ID}`);
+                    const res = await apiFetch(
+                      `${SERVER_URL}/api/audit/${ID}`,
+                      {
+                        method: "DELETE",
+                      },
+                    );
+
+                    if (!res) return;
+
+                    const data = await res.json();
+
+                    if (!res.ok) {
+                      throw new Error(data?.error || "Delete failed");
+                    }
+
                     alert("Audit deleted successfully.");
                     onClose();
                   } catch (err) {
@@ -385,8 +477,8 @@ const AuditViewModal = ({ audit, onClose }) => {
                 auditDetails.QA_SCORE >= 95
                   ? "text-green-700"
                   : auditDetails.QA_SCORE >= 85
-                  ? "text-yellow-600"
-                  : "text-red-600"
+                    ? "text-yellow-600"
+                    : "text-red-600"
               }`}
             >
               {parseFloat(auditDetails.QA_SCORE).toFixed(2)}%
@@ -413,15 +505,15 @@ const AuditViewModal = ({ audit, onClose }) => {
                   const matchPrefix = isZTP ? "C011_ZTP" : compKey;
 
                   const matchingQuestions = Object.entries(
-                    groupedData.__ALL || {}
+                    groupedData.__ALL || {},
                   )
                     .filter(([_, qData]) =>
-                      (qData.QUESTION || "").startsWith(`${matchPrefix} -`)
+                      (qData.QUESTION || "").startsWith(`${matchPrefix} -`),
                     )
                     .map(([qId, qData]) => ({
                       question: (qData.QUESTION || "").replace(
                         `${matchPrefix} -`,
-                        ""
+                        "",
                       ),
                       result: auditDetails
                         ? auditDetails[`${qId}_RESULT`] || "—"
@@ -451,9 +543,9 @@ const AuditViewModal = ({ audit, onClose }) => {
                               row.result === "Met"
                                 ? "text-green-700"
                                 : row.result === "Not Met" ||
-                                  row.result === "Flagged"
-                                ? "text-red-600"
-                                : "text-black"
+                                    row.result === "Flagged"
+                                  ? "text-red-600"
+                                  : "text-black"
                             }`}
                           >
                             {row.result}

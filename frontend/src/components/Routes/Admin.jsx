@@ -6,8 +6,9 @@ import "react-toastify/dist/ReactToastify.css";
 import Header from "../common/Header";
 import Sidebar from "../common/Sidebar";
 import searchIcon from "../../assets/search_symbol.png";
+import { apiFetch } from "../lib/apiFetch";
 
-const Admin = () => {
+const Admin = ({ user }) => {
   const [formData, setFormData] = useState({
     employeeid: "",
     firstname: "",
@@ -55,20 +56,35 @@ const Admin = () => {
   });
 
   useEffect(() => {
-    const storedUserId = localStorage.getItem("userid");
-    const storedName = localStorage.getItem("name");
-    setUserId(storedUserId);
-    setUserName(storedName);
+    if (!user) return;
+
+    console.log("✅ ADMIN USER:", user);
+
+    const id = user.email || user.userEmail || "";
+    const name =
+      user.fullName ||
+      user.NAME ||
+      `${user.userFirstname || ""} ${user.userLastname || ""}`.trim() ||
+      user.email ||
+      "";
+
+    setUserId(id);
+    setUserName(name);
 
     fetchEmployees();
-  }, []);
+  }, [user]);
 
   const fetchEmployees = async () => {
     try {
-      const res = await axios.get(`${SERVER_URL}/api/admin/list-employees`);
-      setEmployeeList(res.data || []);
+      const res = await apiFetch(`${SERVER_URL}/api/admin/list-employees`);
+
+      if (!res) return; // session expired handled
+
+      const data = await res.json();
+
+      setEmployeeList(Array.isArray(data) ? data : []);
     } catch (error) {
-      console.error("Failed to fetch employees:", error);
+      console.error("❌ Failed to fetch employees:", error);
       toast.error("Failed to load employee list.");
     }
   };
@@ -94,8 +110,21 @@ const Admin = () => {
     }
 
     try {
-      await axios.post(`${SERVER_URL}/api/admin/add-employee`, formData);
+      const res = await apiFetch(`${SERVER_URL}/api/admin/add-employee`, {
+        method: "POST",
+        body: JSON.stringify(formData),
+      });
+
+      if (!res) return;
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to add employee");
+      }
+
       toast.success("✅ Employee added successfully!");
+
       setFormData({
         employeeid: "",
         firstname: "",
@@ -111,6 +140,7 @@ const Admin = () => {
         user_role: "",
         employeestatus: "",
       });
+
       fetchEmployees(); // refresh table
     } catch (error) {
       // Enhanced error handling

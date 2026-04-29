@@ -3,22 +3,32 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { SERVER_URL } from "../lib/constants";
 import logo from "../../assets/cmxlogo-removebg-preview.png";
 import UserService from "../service/UserService";
+import pkg from "../../../package.json";
 
 const OauthLogin = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const APP_VERSION = pkg.version;
+
   const [error, setError] = useState("");
   const [email, setEmail] = useState("");
   const [isSending, setIsSending] = useState(false);
 
-  const location = useLocation();
   const params = new URLSearchParams(location.search);
-  // const redirectPath = params.get("redirect") || "/home";
 
   const redirectPath =
-    location.state?.from?.pathname || params.get("redirect") || "/home";
-
+    location.state?.from || params.get("redirect") || "/home";
+  /*
+  ========================================
+  🔐 SEND OTP (SESSION-BASED)
+  ========================================
+  */
   const handleManualOtpLogin = async () => {
     setError("");
+
+    // 🔥 ADD THIS
+    localStorage.removeItem("pendingFlow");
+    localStorage.removeItem("pendingUserData");
 
     if (!email) {
       setError("Please enter your email address.");
@@ -28,65 +38,84 @@ const OauthLogin = () => {
     setIsSending(true);
 
     try {
-      const checkRes = await fetch(`${SERVER_URL}/auth/check-email`, {
+      /*
+      ========================================
+      🔍 CHECK EMAIL
+      ========================================
+      */
+      const checkRes = await fetch(`${SERVER_URL}/api/check-email`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include", // ✅ REQUIRED FOR SESSION
         body: JSON.stringify({ email }),
       });
 
       const checkData = await checkRes.json();
-
-      if (checkRes.status === 403) {
-        setError(checkData.error || "Use Google login for this email.");
-        return;
-      }
 
       if (!checkRes.ok || !checkData.success) {
         setError(checkData.error || "Email is not registered.");
         return;
       }
 
-      const { firstname, lastname, middlename } = checkData.user || {};
-      UserService.setPendingApplicant({
+      const user = checkData.user || {};
+
+      /*
+      ========================================
+      🟡 STORE PENDING USER
+      ========================================
+      */
+      UserService.setPendingUser({
         email,
-        firstname: firstname || "",
-        lastname: lastname || "",
-        middlename: middlename || "",
-        picture: "/default-avatar.png",
+        firstname: user.firstname || "",
+        lastname: user.lastname || "",
       });
 
-      const requestedDateTime = new Date();
-      const expiryDateTime = new Date(requestedDateTime.getTime() + 5 * 60000);
+      localStorage.setItem("pendingEmail", email);
 
-      const otpRes = await fetch(`${SERVER_URL}/auth/send-otp`, {
+      /*
+      ========================================
+      🔐 SEND OTP
+      ========================================
+      */
+      const otpRes = await fetch(`${SERVER_URL}/api/sendOTP`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include", // ✅ REQUIRED
         body: JSON.stringify({
-          emailAddress: email, // ✅ correct key
+          emailAddress: email,
         }),
       });
 
-      if (!otpRes.ok) {
-        setError("Failed to send OTP. Please try again.");
+      const result = await otpRes.json();
+
+      if (!otpRes.ok || !result.success) {
+        setError(result.message || "Failed to send OTP.");
         return;
       }
 
-      const result = await otpRes.json();
-      localStorage.setItem("pendingOtpHashed", result.otpHashed);
-      localStorage.setItem(
-        "pendingRequestedAt",
-        requestedDateTime.toISOString(),
-      );
-      localStorage.setItem("pendingExpiryAt", expiryDateTime.toISOString());
+      /*
+      ========================================
+      💾 STORE OTP DATA
+      ========================================
+      */
+      localStorage.setItem("pendingChallengeId", result.challengeId);
+      localStorage.setItem("pendingExpiryAt", result.expiresAt);
+      localStorage.setItem("otpCooldownStart", Date.now());
 
+      /*
+      ========================================
+      🚀 NAVIGATE TO OTP PAGE
+      ========================================
+      */
       navigate(
         `/OtpVerification?redirect=${encodeURIComponent(redirectPath)}`,
         {
           state: {
             emailAddress: email,
-            requestedDateTime,
-            expiryDateTime,
-            flow: "login",
             redirectPath,
           },
         },
@@ -99,22 +128,31 @@ const OauthLogin = () => {
     }
   };
 
+  /*
+  ========================================
+  UI
+  ========================================
+  */
   return (
     <div className="flex justify-center items-center min-h-screen bg-linear-gradient px-4">
       <div className="bg-white p-8 md:p-10 rounded-lg shadow-xl w-full max-w-lg text-center">
         <img src={logo} alt="Callmax Logo" className="w-24 mx-auto mb-6" />
-        <h2 className="text-2xl font-bold text-gray-800 mb-4 text-center">
+
+        <h2 className="text-2xl font-bold text-gray-800 mb-2">
           Centralized DR QA Portal
         </h2>
-        <span className="text-m text-gray-700">v5.9.0</span>
 
-        <div className="mb-6 text-left">
+        <span className="text-sm text-gray-600">v{APP_VERSION}</span>
+
+        <div className="mb-6 text-left mt-4">
           <label className="text-sm text-gray-700 mb-1 block">Email</label>
+
           <input
             type="email"
             placeholder="Enter your registered email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleManualOtpLogin()}
             className="w-full border rounded px-3 py-2 mb-3"
           />
 
