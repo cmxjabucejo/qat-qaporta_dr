@@ -101,11 +101,26 @@ const Admin = ({ user }) => {
     }));
   };
 
+  function isEmailAllowed(email, allowedDomains = []) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailRegex.test(email)) return false;
+
+    const domain = email.split("@")[1].toLowerCase();
+
+    return allowedDomains.map((d) => d.toLowerCase()).includes(domain);
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!formData.email || !formData.firstname || !formData.lastname) {
       toast.error("Email, First Name, and Last Name are required.");
+      return;
+    }
+
+    if (!isEmailAllowed(formData.email, ["callmaxsolutions.com"])) {
+      toast.error("Invalid email. Please use callmax emails only");
       return;
     }
 

@@ -4,6 +4,15 @@ const db = require("../config/dbconfig");
 
 // POST /api/admin/add-employee
 router.post("/add-employee", async (req, res) => {
+  const isEmailAllowed = (email, allowedDomains = []) => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailRegex.test(email)) return false;
+
+    const domain = email.split("@")[1].toLowerCase();
+
+    return allowedDomains.map((d) => d.toLowerCase()).includes(domain);
+  };
   const {
     email,
     phone_num,
@@ -24,6 +33,12 @@ router.post("/add-employee", async (req, res) => {
   // ✅ Validate required fields
   if (!email || !firstname || !lastname || !employeeid || !user_role) {
     return res.status(400).json({ error: "Missing required fields" });
+  }
+
+  if (!isEmailAllowed(email, ["callmaxsolutions.com"])) {
+    return res
+      .status(400)
+      .json({ error: "Invalid email. Please use callmax emails only" });
   }
 
   const insertUserQuery = `
