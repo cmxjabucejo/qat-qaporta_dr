@@ -44,25 +44,10 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL,
+    origin: [process.env.FRONTEND_URL],
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     credentials: true,
     allowedHeaders: ["Content-Type", "Authorization", "x-device-id"],
-  }),
-);
-
-app.use(
-  session({
-    name: process.env.SESSION_NAME || "cmx_qa_session",
-    secret: process.env.SESSION_SECRET || "super_secret_key",
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      secure: false, // ⚠️ true only in HTTPS
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 1000 * 60 * 60 * 12, // 12 hours
-    },
   }),
 );
 
@@ -188,7 +173,7 @@ async function startServer() {
           httpOnly: true,
           secure: process.env.NODE_ENV === "production",
           sameSite: "lax", // OK now (same domain)
-          maxAge: 1000 * 60 * 60 * 8,
+          maxAge: 1000 * 60 * 60 * 12,
         },
       }),
     );
