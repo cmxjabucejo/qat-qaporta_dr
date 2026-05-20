@@ -255,7 +255,14 @@ export default function App() {
           </Route>
 
           {/* ADMIN */}
-          <Route element={<RequireRole user={user} allowed={["Admin"]} />}>
+          <Route
+            element={
+              <RequireRole
+                user={user}
+                allowed={["Admin", "QA Admin", "Super Admin"]}
+              />
+            }
+          >
             <Route path="/form-creator" element={<FormCreator user={user} />} />
             <Route path="/admin" element={<Admin user={user} />} />
           </Route>

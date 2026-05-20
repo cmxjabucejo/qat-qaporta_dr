@@ -40,6 +40,8 @@ const PORT = process.env.SERVER_PORT || 5006;
 ========================================
 */
 app.use(express.json());
+app.set("trust proxy", 1);
+app.use(helmet());
 app.use(express.urlencoded({ extended: true }));
 
 app.use(

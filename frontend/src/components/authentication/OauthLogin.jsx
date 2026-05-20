@@ -55,7 +55,7 @@ const OauthLogin = () => {
       const checkData = await checkRes.json();
 
       if (!checkRes.ok || !checkData.success) {
-        setError(checkData.error || "Email is not registered.");
+        setError(checkData.error || "Invalid credentials.");
         return;
       }
 
