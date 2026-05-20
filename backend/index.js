@@ -7,7 +7,29 @@ const path = require("path");
 const fs = require("fs");
 const session = require("express-session");
 
+// 🔴 REDIS
+const { createClient } = require("redis");
+const { RedisStore: SessionStore } = require("connect-redis");
+const { RedisStore: RateLimitRedisStore } = require("rate-limit-redis");
+
+// 🔐 SECURITY
+const helmet = require("helmet");
+const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
+
 dotenv.config();
+
+/*
+========================================
+🔥 GLOBAL ERROR HANDLERS
+========================================
+*/
+process.on("uncaughtException", (err) => {
+  console.error("🔥 UNCAUGHT EXCEPTION:", err);
+});
+
+process.on("unhandledRejection", (err) => {
+  console.error("🔥 UNHANDLED REJECTION:", err);
+});
 
 const app = express();
 const PORT = process.env.SERVER_PORT || 5006;
@@ -22,7 +44,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:3000",
+    origin: process.env.FRONTEND_URL,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     credentials: true,
     allowedHeaders: ["Content-Type", "Authorization", "x-device-id"],
@@ -129,68 +151,190 @@ app.locals.BUCKET_NAME = BUCKET_NAME;
 app.locals.extractEmails = extractEmails;
 app.locals.FRONTEND_URL = FRONTEND_URL;
 
-/*
+const redisClient = createClient({
+  socket: {
+    host: process.env.REDIS_HOST || "127.0.0.1",
+    port: Number(process.env.REDIS_PORT) || 6379,
+  },
+});
+
+redisClient.on("error", (err) => {
+  console.error("❌ Redis Error:", err);
+});
+
+async function startServer() {
+  try {
+    await redisClient.connect();
+    console.log("✅ Redis connected");
+
+    /*
+    ========================================
+    🧠 SESSION
+    ========================================
+    */
+    const redisStore = new SessionStore({
+      client: redisClient,
+      prefix: "cmx:",
+    });
+
+    app.use(
+      session({
+        name: process.env.SESSION_NAME,
+        store: redisStore,
+        secret: process.env.SESSION_SECRET,
+        resave: false,
+        saveUninitialized: false,
+        cookie: {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax", // OK now (same domain)
+          maxAge: 1000 * 60 * 60 * 8,
+        },
+      }),
+    );
+
+    /*
+    ========================================
+    🔥 RATE LIMITERS
+    ========================================
+    */
+    const otpLimiter = rateLimit({
+      store: new RateLimitRedisStore({
+        sendCommand: (...args) => redisClient.sendCommand(args),
+        prefix: "otp:",
+      }),
+      windowMs: 10 * 60 * 1000, // 10 minutes
+      max: 5,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: (req) =>
+        `${req.body?.emailAddress || "noemail"}_${ipKeyGenerator(req.ip)}`,
+    });
+
+    const generalLimiter = rateLimit({
+      store: new RateLimitRedisStore({
+        sendCommand: (...args) => redisClient.sendCommand(args),
+        prefix: "general:",
+      }),
+      windowMs: 5 * 60 * 1000,
+      max: 150,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: (req) => req.session?.user?.id || ipKeyGenerator(req.ip),
+    });
+
+    const uploadLimiter = rateLimit({
+      store: new RateLimitRedisStore({
+        sendCommand: (...args) => redisClient.sendCommand(args),
+        prefix: "upload:",
+      }),
+      windowMs: 5 * 60 * 1000,
+      max: 100,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        success: false,
+        error:
+          "Too many save or upload attempts. Please try again in a few minutes.",
+      },
+      keyGenerator: (req) => {
+        if (req.session?.user?.id) {
+          return `user:${req.session.user.id}`;
+        }
+        return `ip:${ipKeyGenerator(req.ip)}`;
+      },
+    });
+
+    /*
+    ========================================
+    📦 ROUTES
+    ========================================
+    */
+
+    app.use("/api/sendOTP", otpLimiter);
+
+    // 🚫 CRITICAL: skip limiter for multipart
+    app.use("/api", (req, res, next) => {
+      const contentType = req.headers["content-type"] || "";
+
+      // 📦 If multipart (form + upload)
+      if (contentType.startsWith("multipart/form-data")) {
+        return uploadLimiter(req, res, next); // ✅ NOT bypass
+      }
+
+      // 🔐 Everything else
+      return generalLimiter(req, res, next);
+    });
+
+    /*
 ========================================
 🏠 ROOT CHECK
 ========================================
 */
-app.get("/", (req, res) => {
-  res.send("QA Portal DR Backend Running");
-});
+    app.get("/", (req, res) => {
+      res.send("QA Portal DR Backend Running");
+    });
 
-/*
+    /*
 ========================================
 🔐 AUTH
 ========================================
 */
-app.use("/api", require("./services/authOtpAPI"));
+    app.use("/api", require("./services/authOtpAPI"));
 
-/*
+    /*
 ========================================
 📡 API ROUTES
 ========================================
 */
-app.use("/api", require("./services/qaLookupAPI"));
-app.use("/api", require("./services/employeeAPI"));
-app.use("/api", require("./services/qaFormsAPI"));
-app.use("/api", require("./services/qaAuditAPI"));
-app.use("/api", require("./services/trainingAPI"));
-app.use("/api", require("./services/registrationAPI"));
+    app.use("/api", require("./services/qaLookupAPI"));
+    app.use("/api", require("./services/employeeAPI"));
+    app.use("/api", require("./services/qaFormsAPI"));
+    app.use("/api", require("./services/qaAuditAPI"));
+    app.use("/api", require("./services/trainingAPI"));
+    app.use("/api", require("./services/registrationAPI"));
 
-/*
+    /*
 ========================================
 👤 ADMIN
 ========================================
 */
-app.use("/api/admin", require("./services/useradminAPI"));
+    app.use("/api/admin", require("./services/useradminAPI"));
 
-/*
+    /*
 ========================================
 ❌ GLOBAL ERROR HANDLER
 ========================================
 */
-app.use((err, req, res, next) => {
-  console.error("❌ Global Error:", err);
+    app.use((err, req, res, next) => {
+      console.error("❌ Global Error:", err);
 
-  if (err.message === "Unsupported file type") {
-    return res.status(400).json({ error: "Unsupported file type" });
+      if (err.message === "Unsupported file type") {
+        return res.status(400).json({ error: "Unsupported file type" });
+      }
+
+      if (err.name === "MulterError") {
+        return res.status(400).json({ error: err.message });
+      }
+
+      return res.status(500).json({
+        error: "Something went wrong",
+        details: err.message,
+      });
+    });
+
+    /*
+    ========================================
+    🚀 START
+    ========================================
+    */
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on port ${PORT}`);
+    });
+  } catch (err) {
+    console.error("❌ Failed to start server:", err);
+    process.exit(1);
   }
+}
 
-  if (err.name === "MulterError") {
-    return res.status(400).json({ error: err.message });
-  }
-
-  return res.status(500).json({
-    error: "Something went wrong",
-    details: err.message,
-  });
-});
-
-/*
-========================================
-🚀 START SERVER
-========================================
-*/
-app.listen(PORT, () => {
-  console.log(`🚀 QA Portal DR Backend running on port ${PORT}`);
-});
+startServer();

@@ -1,9 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../config/dbconfig");
+const { requireAuth } = require("../middleware/authMiddleware");
 
 //Training Request
-router.get("/trainingRequest", async (req, res) => {
+router.get("/trainingRequest", requireAuth, async (req, res) => {
   const query = `
     SELECT * FROM z_webapp_cmx_qa.db_training_requests;
   `;
@@ -17,7 +18,7 @@ router.get("/trainingRequest", async (req, res) => {
   }
 });
 
-router.post("/trainingRequest", async (req, res) => {
+router.post("/trainingRequest", requireAuth, async (req, res) => {
   try {
     const connection = await db.getConnection();
 
@@ -101,7 +102,7 @@ router.post("/trainingRequest", async (req, res) => {
   }
 });
 
-router.get("/trainerList", async (req, res) => {
+router.get("/trainerList", requireAuth, async (req, res) => {
   try {
     const connection = await db.getConnection();
 
@@ -140,7 +141,7 @@ router.get("/trainerList", async (req, res) => {
   }
 });
 
-router.put("/trainingRequest/:id", async (req, res) => {
+router.put("/trainingRequest/:id", requireAuth, async (req, res) => {
   const { id } = req.params;
   const {
     actual_start_date,

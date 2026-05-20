@@ -1,9 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../config/dbconfig");
+const { requireAuth, requireRole } = require("../middleware/authMiddleware");
 
 // Example: Express route to fetch all users
-router.get("/admin/list-employees", async (req, res) => {
+router.get("/admin/list-employees", requireAuth, async (req, res) => {
   const query = `
     SELECT 
       id, email, phone_num, firstname, middlename, lastname, 
@@ -27,7 +28,7 @@ router.get("/admin/list-employees", async (req, res) => {
 });
 
 // ✅ GET /api/employees - Active Agents from Employee Roster
-router.get("/employees", async (req, res) => {
+router.get("/employees", requireAuth, async (req, res) => {
   const query = `
     SELECT 
       CMID AS employeeId,
@@ -56,7 +57,7 @@ router.get("/employees", async (req, res) => {
 });
 
 // ✅ GET /api/supervisors - All supervisors based on unique l1_manager_name + supervisorid
-router.get("/supervisors", async (req, res) => {
+router.get("/supervisors", requireAuth, async (req, res) => {
   const query = `
     SELECT DISTINCT
       l1_manager_name AS employee_name,

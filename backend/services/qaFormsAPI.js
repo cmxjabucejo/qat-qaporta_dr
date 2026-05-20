@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../config/dbconfig");
+const { requireAuth } = require("../middleware/authMiddleware");
 
 // ✅ REPLACEMENT for the old component-based save endpoints (C01–C10 and ZTP)
 router.post("/qa_forms_table", async (req, res) => {
@@ -36,7 +37,7 @@ router.post("/qa_forms_table", async (req, res) => {
 
 // QA Form Designer
 // Designer
-router.post("/qa_forms_list", async (req, res) => {
+router.post("/qa_forms_list", requireAuth, async (req, res) => {
   let connection;
 
   try {
@@ -178,7 +179,7 @@ router.post("/qa_forms_list", async (req, res) => {
 });
 
 // Query: list view should NOT join to forms_table to avoid duplicates
-router.get("/qa_form_list", async (req, res) => {
+router.get("/qa_form_list", requireAuth, async (req, res) => {
   try {
     const site = req.query.site ?? "DR";
     const status = req.query.status;
@@ -223,7 +224,7 @@ router.get("/qa_form_list", async (req, res) => {
   }
 });
 
-router.get("/qa_form_by_name/:qaFormName", async (req, res) => {
+router.get("/qa_form_by_name/:qaFormName", requireAuth, async (req, res) => {
   const formName = decodeURIComponent(req.params.qaFormName);
 
   try {
@@ -283,57 +284,65 @@ router.get("/qa_form_by_name/:qaFormName", async (req, res) => {
 });
 
 //Disabled/Enable QA Form
-router.put("/qa_form_list/:qaFormName/status", async (req, res) => {
-  const { qaFormName } = req.params;
-  const { status } = req.body;
+router.put(
+  "/qa_form_list/:qaFormName/status",
+  requireAuth,
+  async (req, res) => {
+    const { qaFormName } = req.params;
+    const { status } = req.body;
 
-  if (!["Active", "Disabled"].includes(status)) {
-    return res.status(400).json({ message: "Invalid status value" });
-  }
-
-  try {
-    const [result] = await db.query(
-      `UPDATE 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_forms_list SET STATUS = ? WHERE QA_FORM_NAME = ?`,
-      [status, qaFormName],
-    );
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ message: "Form not found" });
+    if (!["Active", "Disabled"].includes(status)) {
+      return res.status(400).json({ message: "Invalid status value" });
     }
 
-    // console.log(`✅ QA Form "${qaFormName}" updated to STATUS: ${status}`);
-    res.status(200).json({ message: "Form status updated" });
-  } catch (error) {
-    console.error("❌ Error updating status:", error);
-    res.status(500).json({ message: "Server error", error });
-  }
-});
+    try {
+      const [result] = await db.query(
+        `UPDATE 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_forms_list SET STATUS = ? WHERE QA_FORM_NAME = ?`,
+        [status, qaFormName],
+      );
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ message: "Form not found" });
+      }
+
+      // console.log(`✅ QA Form "${qaFormName}" updated to STATUS: ${status}`);
+      res.status(200).json({ message: "Form status updated" });
+    } catch (error) {
+      console.error("❌ Error updating status:", error);
+      res.status(500).json({ message: "Server error", error });
+    }
+  },
+);
 
 //julius- new endpoint for updating recipientlist
-router.put("/qa_form_list/updateFormReceipients", async (req, res) => {
-  const { QA_FORM_NAME, EMAIL_RECEIPIENT } = req.body;
+router.put(
+  "/qa_form_list/updateFormReceipients",
+  requireAuth,
+  async (req, res) => {
+    const { QA_FORM_NAME, EMAIL_RECEIPIENT } = req.body;
 
-  if (!QA_FORM_NAME && !ID) {
-    return res.status(400).json({ message: "Incomplete Form Details" });
-  }
-
-  try {
-    const [result] = await db.query(
-      `UPDATE 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_forms_list SET EMAIL_RECEIPIENT = ? WHERE QA_FORM_NAME = ?;`,
-      [EMAIL_RECEIPIENT, QA_FORM_NAME],
-    );
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ message: "Form not found" });
+    if (!QA_FORM_NAME && !ID) {
+      return res.status(400).json({ message: "Incomplete Form Details" });
     }
 
-    console.log(`✅ QA Form "${QA_FORM_NAME}" receipients updated`);
-    res.status(200).json({ message: "Form status updated" });
-  } catch (error) {
-    console.error("❌ Error updating status:", error);
-    res.status(500).json({ message: "Server error", error });
-  }
-});
+    try {
+      const [result] = await db.query(
+        `UPDATE 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_forms_list SET EMAIL_RECEIPIENT = ? WHERE QA_FORM_NAME = ?;`,
+        [EMAIL_RECEIPIENT, QA_FORM_NAME],
+      );
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ message: "Form not found" });
+      }
+
+      console.log(`✅ QA Form "${QA_FORM_NAME}" receipients updated`);
+      res.status(200).json({ message: "Form status updated" });
+    } catch (error) {
+      console.error("❌ Error updating status:", error);
+      res.status(500).json({ message: "Server error", error });
+    }
+  },
+);
 //julius-end
 
 module.exports = router;
