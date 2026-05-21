@@ -83,6 +83,7 @@ function RedirectIfAuthenticated({ isAuthed, children }) {
 🚀 MAIN APP
 ========================================
 */
+
 export default function App() {
   const location = useLocation();
 
@@ -259,11 +260,17 @@ export default function App() {
             element={
               <RequireRole
                 user={user}
-                allowed={["Admin", "QA Admin", "Super Admin"]}
+                allowed={["Admin", "QA Admin", "Super Admin", "Manager", "TL"]}
               />
             }
           >
             <Route path="/form-creator" element={<FormCreator user={user} />} />
+          </Route>
+          <Route
+            element={
+              <RequireRole user={user} allowed={["Admin", "Super Admin"]} />
+            }
+          >
             <Route path="/admin" element={<Admin user={user} />} />
           </Route>
         </Route>

@@ -1,13 +1,17 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../config/dbconfig");
-const { requireAuth, requireRole } = require("../middleware/authMiddleware");
+const {
+  requireAuth,
+  requireRole,
+  adminRoles,
+} = require("../middleware/authMiddleware");
 
 // POST /api/admin/add-employee
 router.post(
   "/add-employee",
   requireAuth,
-  requireRole("Admin", "QA Admin", "Super Admin"),
+  requireRole(...adminRoles),
   async (req, res) => {
     const isEmailAllowed = (email, allowedDomains = []) => {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -111,7 +115,7 @@ router.post(
 router.put(
   "/update-employee",
   requireAuth,
-  requireRole("Admin", "QA Admin", "Super Admin"),
+  requireRole(...adminRoles),
   async (req, res) => {
     const {
       original_email,

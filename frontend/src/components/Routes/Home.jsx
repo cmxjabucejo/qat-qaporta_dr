@@ -59,10 +59,11 @@ const Home = ({ user }) => {
 
         if (data.success && data.user) {
           const u = data.user;
+          console.log("u", u);
 
-          setUserId(u.email);
-          setUserName(u.NAME);
-          setEmpId(u.EMPLOYEEID);
+          setUserId(u.email || u.userEmail);
+          setUserName(u.NAME || u.fullName);
+          setEmpId(u.EMPLOYEEID || u.empId);
 
           // 🔥 fetch audits after session is confirmed
           fetchData(false);

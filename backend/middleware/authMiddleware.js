@@ -69,4 +69,15 @@ function requireRole(...allowedRoles) {
   };
 }
 
-module.exports = { authToken, requireAuth, requireRole };
+const adminRoles = ["Admin", "QA", "Manager", "TL"];
+const managerRoles = ["Admin", "Manager"];
+const agentRoles = ["Agent"];
+
+module.exports = {
+  authToken,
+  requireAuth,
+  requireRole,
+  adminRoles,
+  agentRoles,
+  managerRoles,
+};

@@ -5,7 +5,12 @@ const upload = require("../utils/upload");
 const { s3, BUCKET_NAME } = require("../utils/s3");
 const transporter = require("../utils/mailer");
 const fs = require("fs");
-const { requireAuth } = require("../middleware/authMiddleware");
+const {
+  requireAuth,
+  requireRole,
+  managerRoles,
+  adminRoles,
+} = require("../middleware/authMiddleware");
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:3000";
 
@@ -31,6 +36,7 @@ router.get("/audit_by_id/:id", requireAuth, async (req, res) => {
 router.post(
   "/save_qa_audit",
   requireAuth,
+  requireRole("...adminRoles"),
   upload.single("media"),
   async (req, res) => {
     const connection = await db.getConnection();
@@ -441,79 +447,94 @@ router.get("/qaAuditData", requireAuth, async (req, res) => {
 });
 
 // DELETE /api/audit/:id
-router.delete("/audit/:id", requireAuth, async (req, res) => {
-  const auditId = req.params.id;
-  const connection = await db.getConnection();
-
-  try {
-    const [result] = await connection.query(
-      `DELETE FROM 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_audits WHERE ID = ?`,
-      [auditId],
-    );
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ message: "Audit not found." });
-    }
-
-    res.status(200).json({ message: "Audit deleted successfully." });
-  } catch (err) {
-    console.error("❌ Error deleting audit:", err);
-    res.status(500).json({ message: "Failed to delete audit." });
-  } finally {
-    connection.release();
-  }
-});
-
-router.post("/audit_status", requireAuth, async (req, res) => {
-  try {
+router.delete(
+  "/audit/:id",
+  requireAuth,
+  requireRole(...managerRoles),
+  async (req, res) => {
+    const auditId = req.params.id;
     const connection = await db.getConnection();
-    const { auditId, STATUS, DISPUTE_REASON } = req.body;
 
-    if (!auditId) {
-      return res.status(400).json({ error: "Missing audit ID" });
+    try {
+      const [result] = await connection.query(
+        `DELETE FROM 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_audits WHERE ID = ?`,
+        [auditId],
+      );
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ message: "Audit not found." });
+      }
+
+      res.status(200).json({ message: "Audit deleted successfully." });
+    } catch (err) {
+      console.error("❌ Error deleting audit:", err);
+      res.status(500).json({ message: "Failed to delete audit." });
+    } finally {
+      connection.release();
     }
+  },
+);
 
-    const sql = `
+router.post(
+  "/audit_status",
+  requireAuth,
+  requireRole(...adminRoles),
+  async (req, res) => {
+    try {
+      const connection = await db.getConnection();
+      const { auditId, STATUS, DISPUTE_REASON } = req.body;
+
+      if (!auditId) {
+        return res.status(400).json({ error: "Missing audit ID" });
+      }
+
+      const sql = `
       UPDATE 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_audits
       SET STATUS = ?, DISPUTEREASON = ? 
       WHERE ID = ?
     `;
 
-    await connection.execute(sql, [STATUS, DISPUTE_REASON || "", auditId]);
+      await connection.execute(sql, [STATUS, DISPUTE_REASON || "", auditId]);
 
-    res.status(200).json({ message: "Acknowledged successfully." });
-  } catch (err) {
-    console.error("❌ Acknowledgement failed:", err);
-    res.status(500).json({ error: "Acknowledgement update failed" });
-  }
-});
-
-router.post("/dispute_disposition", requireAuth, async (req, res) => {
-  try {
-    const connection = await db.getConnection();
-    const { auditId, STATUS, DISPUTE_DISPOSITION } = req.body;
-
-    if (!auditId) {
-      return res.status(400).json({ error: "Missing audit ID" });
+      res.status(200).json({ message: "Acknowledged successfully." });
+    } catch (err) {
+      console.error("❌ Acknowledgement failed:", err);
+      res.status(500).json({ error: "Acknowledgement update failed" });
     }
+  },
+);
 
-    const sql = `
+router.post(
+  "/dispute_disposition",
+  requireAuth,
+  requireRole(...adminRoles),
+  async (req, res) => {
+    try {
+      const connection = await db.getConnection();
+      const { auditId, STATUS, DISPUTE_DISPOSITION } = req.body;
+
+      if (!auditId) {
+        return res.status(400).json({ error: "Missing audit ID" });
+      }
+
+      const sql = `
       UPDATE 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_audits
       SET STATUS = ?, DISPUTEDISPOSITION = ? 
       WHERE ID = ?
     `;
 
-    await connection.execute(sql, [
-      STATUS,
-      DISPUTE_DISPOSITION || "",
-      auditId || "",
-    ]);
+      await connection.execute(sql, [
+        STATUS,
+        DISPUTE_DISPOSITION || "",
+        auditId || "",
+      ]);
 
-    res.status(200).json({ message: "Acknowledged successfully." });
-  } catch (err) {
-    console.error("❌ Acknowledgement failed:", err);
-    res.status(500).json({ error: "Acknowledgement update failed" });
-  }
-});
+      res.status(200).json({ message: "Acknowledged successfully." });
+    } catch (err) {
+      console.error("❌ Acknowledgement failed:", err);
+      res.status(500).json({ error: "Acknowledgement update failed" });
+    }
+  },
+);
 
 module.exports = router;
