@@ -4,8 +4,12 @@ const db = require("../config/dbconfig");
 const { requireAuth, requireRole } = require("../middleware/authMiddleware");
 
 // Example: Express route to fetch all users
-router.get("/admin/list-employees", requireAuth, async (req, res) => {
-  const query = `
+router.get(
+  "/admin/list-employees",
+  requireAuth,
+  requireRole("Admin", "QA Admin", "Super Admin"),
+  async (req, res) => {
+    const query = `
     SELECT 
       id, email, phone_num, firstname, middlename, lastname, 
       employeeid, l1_manager_name, supervisorid, account, lob, position, 
@@ -14,18 +18,19 @@ router.get("/admin/list-employees", requireAuth, async (req, res) => {
     ORDER BY created_datetime DESC;
   `;
 
-  try {
-    const [rows] = await db.query(query);
+    try {
+      const [rows] = await db.query(query);
 
-    // ✅ Add this log:
-    console.log("✅ Retrieved employee list:", rows.length);
+      // ✅ Add this log:
+      console.log("✅ Retrieved employee list:", rows.length);
 
-    res.status(200).json(rows);
-  } catch (error) {
-    console.error("❌ Failed to fetch employee list:", error);
-    res.status(500).json({ error: "Database error" });
-  }
-});
+      res.status(200).json(rows);
+    } catch (error) {
+      console.error("❌ Failed to fetch employee list:", error);
+      res.status(500).json({ error: "Database error" });
+    }
+  },
+);
 
 // ✅ GET /api/employees - Active Agents from Employee Roster
 router.get("/employees", requireAuth, async (req, res) => {

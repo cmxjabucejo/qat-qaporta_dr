@@ -4,7 +4,7 @@ const db = require("../config/dbconfig");
 const { requireAuth } = require("../middleware/authMiddleware");
 
 // ✅ REPLACEMENT for the old component-based save endpoints (C01–C10 and ZTP)
-router.post("/qa_forms_table", async (req, res) => {
+router.post("/qa_forms_table", requireAuth, async (req, res) => {
   try {
     const connection = await db.getConnection();
     const data = req.body;

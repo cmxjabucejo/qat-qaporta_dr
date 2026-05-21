@@ -7,7 +7,7 @@ const { requireAuth, requireRole } = require("../middleware/authMiddleware");
 router.post(
   "/add-employee",
   requireAuth,
-  requireRole("Admin"),
+  requireRole("Admin", "QA Admin", "Super Admin"),
   async (req, res) => {
     const isEmailAllowed = (email, allowedDomains = []) => {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -111,7 +111,7 @@ router.post(
 router.put(
   "/update-employee",
   requireAuth,
-  requireRole("Admin"),
+  requireRole("Admin", "QA Admin", "Super Admin"),
   async (req, res) => {
     const {
       original_email,
