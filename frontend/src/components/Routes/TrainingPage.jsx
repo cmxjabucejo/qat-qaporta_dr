@@ -43,7 +43,9 @@ const TrainingPage = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(`${SERVER_URL}/api/trainingRequest`);
+      const response = await axios.get(`${SERVER_URL}/api/trainingRequest`, {
+        withCredentials: true,
+      });
       if (Array.isArray(response.data)) {
         setRows(response.data);
       } else {
@@ -60,15 +62,15 @@ const TrainingPage = () => {
     sourceRows = rows,
     search = searchQuery,
     start = startDate,
-    end = endDate
+    end = endDate,
   ) => {
     let filtered = sourceRows;
 
     if (search) {
       filtered = filtered.filter((row) =>
         Object.values(row).some((val) =>
-          val?.toString().toLowerCase().includes(search.toLowerCase())
-        )
+          val?.toString().toLowerCase().includes(search.toLowerCase()),
+        ),
       );
     }
 
@@ -76,9 +78,21 @@ const TrainingPage = () => {
       filtered = filtered.filter((row) => {
         if (!row.request_datetime) return false;
         const reqDate = new Date(row.request_datetime);
-        const reqDateOnly = new Date(reqDate.getFullYear(), reqDate.getMonth(), reqDate.getDate());
-        const fromDate = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-        const toDate = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+        const reqDateOnly = new Date(
+          reqDate.getFullYear(),
+          reqDate.getMonth(),
+          reqDate.getDate(),
+        );
+        const fromDate = new Date(
+          start.getFullYear(),
+          start.getMonth(),
+          start.getDate(),
+        );
+        const toDate = new Date(
+          end.getFullYear(),
+          end.getMonth(),
+          end.getDate(),
+        );
         return reqDateOnly >= fromDate && reqDateOnly <= toDate;
       });
     }
@@ -104,7 +118,11 @@ const TrainingPage = () => {
 
   return (
     <div className="flex flex-col h-screen bg-gray-100">
-      <Header userName={userName} userid={userid} pageTitle="Training Requests" />
+      <Header
+        userName={userName}
+        userid={userid}
+        pageTitle="Training Requests"
+      />
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
         <div className="relative h-full">
@@ -172,7 +190,6 @@ const TrainingPage = () => {
             >
               New Training Request
             </button>
-
           </div>
 
           {/* Table */}
@@ -191,9 +208,12 @@ const TrainingPage = () => {
                     "Trainer Assigned",
                     "Actual Start",
                     "Actual End",
-                    "Status"
+                    "Status",
                   ].map((header, index) => (
-                    <th key={index} className="px-4 py-3 border-b border-gray-200 text-left">
+                    <th
+                      key={index}
+                      className="px-4 py-3 border-b border-gray-200 text-left"
+                    >
                       {header}
                     </th>
                   ))}
@@ -210,21 +230,41 @@ const TrainingPage = () => {
                         setIsEditModalOpen(true);
                       }}
                     >
-                      <td className="px-4 py-3 border-b">{new Date(row.request_datetime).toLocaleDateString()}</td>
-                      <td className="px-4 py-3 border-b">{row.requestor_name}</td>
+                      <td className="px-4 py-3 border-b">
+                        {new Date(row.request_datetime).toLocaleDateString()}
+                      </td>
+                      <td className="px-4 py-3 border-b">
+                        {row.requestor_name}
+                      </td>
                       <td className="px-4 py-3 border-b">{row.account}</td>
-                      <td className="px-4 py-3 border-b">{row.training_type}</td>
-                      <td className="px-4 py-3 border-b text-center">{row.participant_count}</td>
-                      <td className="px-4 py-3 border-b">{new Date(row.target_start_date).toLocaleDateString()}</td>
-                      <td className="px-4 py-3 border-b">{new Date(row.target_end_date).toLocaleDateString()}</td>
-                      <td className="px-4 py-3 border-b">{row.assigned_trainer}</td>
                       <td className="px-4 py-3 border-b">
-                        {row.actual_start_date ? new Date(row.actual_start_date).toLocaleDateString() : ""}
+                        {row.training_type}
+                      </td>
+                      <td className="px-4 py-3 border-b text-center">
+                        {row.participant_count}
                       </td>
                       <td className="px-4 py-3 border-b">
-                        {row.actual_end_date ? new Date(row.actual_end_date).toLocaleDateString() : ""}
+                        {new Date(row.target_start_date).toLocaleDateString()}
                       </td>
-                      <td className="px-4 py-3 border-b text-center">{row.status}</td>
+                      <td className="px-4 py-3 border-b">
+                        {new Date(row.target_end_date).toLocaleDateString()}
+                      </td>
+                      <td className="px-4 py-3 border-b">
+                        {row.assigned_trainer}
+                      </td>
+                      <td className="px-4 py-3 border-b">
+                        {row.actual_start_date
+                          ? new Date(row.actual_start_date).toLocaleDateString()
+                          : ""}
+                      </td>
+                      <td className="px-4 py-3 border-b">
+                        {row.actual_end_date
+                          ? new Date(row.actual_end_date).toLocaleDateString()
+                          : ""}
+                      </td>
+                      <td className="px-4 py-3 border-b text-center">
+                        {row.status}
+                      </td>
                     </tr>
                   ))
                 ) : (

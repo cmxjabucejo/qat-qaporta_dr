@@ -50,7 +50,9 @@ const QAForms = () => {
 
   const fetchAccountList = async () => {
     try {
-      const response = await fetch(`${SERVER_URL}/api/employees/accountList`);
+      const response = await fetch(`${SERVER_URL}/api/employees/accountList`, {
+        credentials: "include",
+      });
 
       if (!response.ok) {
         throw new Error("Failed to fetch account list");
@@ -80,7 +82,7 @@ const QAForms = () => {
       setLobOptions(Object.keys(accountData[account]?.lobs || {}));
       console.log(
         `✅ LOBs for ${account}:`,
-        Object.keys(accountData[account]?.lobs || {})
+        Object.keys(accountData[account]?.lobs || {}),
       );
     } catch (error) {
       console.error("❌ Error fetching LOB data:", error);
@@ -95,7 +97,7 @@ const QAForms = () => {
       setTaskOptions(accountData[account]?.lobs[lob] || []);
       console.log(
         `✅ Tasks for ${account} - ${lob}:`,
-        accountData[account]?.lobs[lob] || []
+        accountData[account]?.lobs[lob] || [],
       );
     } catch (error) {
       console.error("❌ Error fetching Task data:", error);
@@ -122,7 +124,9 @@ const QAForms = () => {
     const fetchEmployees = async () => {
       try {
         console.log("🔍 Fetching employees...");
-        const response = await axios.get(`${SERVER_URL}/api/employees`);
+        const response = await axios.get(`${SERVER_URL}/api/employees`, {
+          withCredentials: true,
+        });
 
         if (!response.data || response.data.length === 0) {
           console.warn("⚠️ No employees found.");
@@ -204,6 +208,7 @@ const QAForms = () => {
         if (!EMPLOYEEID) return;
 
         const res = await axios.get(`${SERVER_URL}/api/userDetails`, {
+          withCredentials: true,
           params: { EMPLOYEEID }, // ✅ Use EMPLOYEEID, NOT userID
         });
         console.log("✅ User Details Response:", res.data);
@@ -248,7 +253,7 @@ const QAForms = () => {
         {
           style: { whiteSpace: "pre-line" },
           autoClose: false,
-        }
+        },
       );
       return;
     }
@@ -277,6 +282,7 @@ const QAForms = () => {
       });
 
       const res = await axios.get(`${SERVER_URL}/api/qaForms`, {
+        withCredentials: true,
         params: {
           account: selectedAccount,
           lob: selectedLob,
@@ -287,14 +293,14 @@ const QAForms = () => {
 
       if (!res.data || !Array.isArray(res.data.questions)) {
         throw new Error(
-          "Invalid response format. Expected an array of questions."
+          "Invalid response format. Expected an array of questions.",
         );
       }
 
       if (
         res.data.employeeStatus &&
         ["Terminated", "Resigned", "End of Contract"].includes(
-          res.data.employeeStatus
+          res.data.employeeStatus,
         )
       ) {
         toast.warn(
@@ -302,17 +308,17 @@ const QAForms = () => {
           {
             style: { whiteSpace: "pre-line" },
             autoClose: false,
-          }
+          },
         );
       }
 
       const sortedQuestions = res.data.questions.sort(
-        (a, b) => a.question_id - b.question_id
+        (a, b) => a.question_id - b.question_id,
       );
       setQuestions(sortedQuestions);
       console.log(
         "🔍 Sorted Questions Data (by question_id):",
-        sortedQuestions
+        sortedQuestions,
       );
 
       const initialResponses = sortedQuestions.map((q) => ({
@@ -365,7 +371,7 @@ const QAForms = () => {
       return prevResponses.map((r) =>
         r.questionId === questionId
           ? { ...r, answer: selectedValue } // ✅ Set selected value
-          : r
+          : r,
       );
     });
 
@@ -378,7 +384,7 @@ const QAForms = () => {
       const updatedResponses = prevResponses.map((response) =>
         response.questionId === questionId
           ? { ...response, comment: newComment } // ✅ Only update the targeted row
-          : response
+          : response,
       );
 
       console.log("📝 Updating Question:", questionId);
@@ -417,7 +423,7 @@ const QAForms = () => {
     // Ensure all questions have an answer
     const unansweredQuestions = questions.filter((question) => {
       const response = responses.find(
-        (r) => r.questionId === question.question_id
+        (r) => r.questionId === question.question_id,
       );
       return !response || !response.answer;
     });
@@ -428,7 +434,7 @@ const QAForms = () => {
         {
           style: { whiteSpace: "pre-line" },
           autoClose: false,
-        }
+        },
       );
       return;
     }
@@ -465,7 +471,11 @@ const QAForms = () => {
     console.log("📤 Submitting Data:", submissionData);
 
     try {
-      const res = await axios.post(`${SERVER_URL}/api/qa/save`, submissionData);
+      const res = await axios.post(
+        `${SERVER_URL}/api/qa/save`,
+        submissionData,
+        { withCredentials: true },
+      );
 
       if (res.status === 201) {
         toast.success("QA responses submitted successfully!", {
@@ -643,7 +653,7 @@ const QAForms = () => {
                           .filter((emp) =>
                             emp.employee_name
                               .toLowerCase()
-                              .includes(value.toLowerCase())
+                              .includes(value.toLowerCase()),
                           )
                           .slice(0, 10); // ✅ Limit suggestions to 10
                         setSuggestions(filteredNames);
@@ -680,7 +690,7 @@ const QAForms = () => {
 
                 {/* Employee ID Input - Show only if manually entering the name */}
                 {!allEmployees.some(
-                  (emp) => emp.employee_name === employeeName
+                  (emp) => emp.employee_name === employeeName,
                 ) && (
                   <div>
                     <label className="block font-medium text-left text-gray-700">
@@ -715,7 +725,7 @@ const QAForms = () => {
               {/* Right Column (VIEW Button) - Always visible when Employee Name is empty */}
               {(!employeeName ||
                 !allEmployees.some(
-                  (emp) => emp.employee_name === employeeName
+                  (emp) => emp.employee_name === employeeName,
                 )) && (
                 <div className="flex flex-col">
                   <button
@@ -731,7 +741,7 @@ const QAForms = () => {
             {/* VIEW Button (If Employee is Selected from Dropdown, Keep in the Middle Column) */}
             {employeeName &&
               allEmployees.some(
-                (emp) => emp.employee_name === employeeName
+                (emp) => emp.employee_name === employeeName,
               ) && (
                 <div className="mt-4 flex justify-end">
                   <button
@@ -784,7 +794,7 @@ const QAForms = () => {
                           name={`answer_${question.question_id}`}
                           checked={
                             responses.find(
-                              (r) => r.questionId === question.question_id
+                              (r) => r.questionId === question.question_id,
                             )?.answer === "Met"
                           }
                           onChange={() =>
@@ -799,13 +809,13 @@ const QAForms = () => {
                           name={`answer_${question.question_id}`}
                           checked={
                             responses.find(
-                              (r) => r.questionId === question.question_id
+                              (r) => r.questionId === question.question_id,
                             )?.answer === "Not Met"
                           }
                           onChange={() =>
                             handleCheckboxChange(
                               question.question_id,
-                              "Not Met"
+                              "Not Met",
                             )
                           }
                         />
@@ -817,7 +827,7 @@ const QAForms = () => {
                           name={`answer_${question.question_id}`}
                           checked={
                             responses.find(
-                              (r) => r.questionId === question.question_id
+                              (r) => r.questionId === question.question_id,
                             )?.answer === "N/A"
                           }
                           onChange={() =>
@@ -832,13 +842,13 @@ const QAForms = () => {
                           className="w-full px-2 py-1 border border-gray-300 rounded-md focus:ring-2 focus:ring-gray-400 outline-none"
                           value={
                             responses.find(
-                              (r) => r.questionId === question.question_id
+                              (r) => r.questionId === question.question_id,
                             )?.comment || ""
                           }
                           onChange={(e) =>
                             handleCommentChange(
                               question.question_id,
-                              e.target.value
+                              e.target.value,
                             )
                           }
                           placeholder="Enter your comment"

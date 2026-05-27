@@ -25,7 +25,9 @@ const EditTrainingModal = ({ open, onClose, trainingData, onSave }) => {
   useEffect(() => {
     const fetchTrainerList = async () => {
       try {
-        const response = await axios.get(`${SERVER_URL}/api/trainerList`);
+        const response = await axios.get(`${SERVER_URL}/api/trainerList`, {
+          withCredentials: true,
+        });
         setTrainerList(response.data || []);
       } catch (err) {
         console.error("❌ Failed to fetch trainer list", err);
@@ -61,7 +63,7 @@ const EditTrainingModal = ({ open, onClose, trainingData, onSave }) => {
     try {
       await axios.put(
         `${SERVER_URL}/api/trainingRequest/${formData.id}`,
-        payload
+        payload,
       );
       toast.success("Training request updated successfully.");
       onSave();
@@ -107,7 +109,7 @@ const EditTrainingModal = ({ open, onClose, trainingData, onSave }) => {
                       field.name === "target_end_date") &&
                     formData[field.name]
                       ? new Date(formData[field.name]).toLocaleDateString(
-                          "en-US"
+                          "en-US",
                         )
                       : formData[field.name] || ""
                   }
@@ -115,7 +117,7 @@ const EditTrainingModal = ({ open, onClose, trainingData, onSave }) => {
                   className="w-full border border-gray-300 px-3 py-2 rounded bg-gray-100"
                 />
               </div>
-            )
+            ),
           )}
 
           <div className="col-span-2">

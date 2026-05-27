@@ -48,7 +48,9 @@ const NewTrainingRequestModal = ({ open, onClose, onSave }) => {
   //Account, LOB and Task Selection
   const fetchAccountList = async () => {
     try {
-      const response = await fetch(`${SERVER_URL}/api/accountList`);
+      const response = await fetch(`${SERVER_URL}/api/accountList`, {
+        credentials: "include",
+      });
       if (!response.ok) throw new Error("Failed to fetch account list");
 
       const data = await response.json();
@@ -86,13 +88,13 @@ const NewTrainingRequestModal = ({ open, onClose, onSave }) => {
       // ✅ Convert to object, sorted by ACCOUNT
       const sortedAccountObj = Object.fromEntries(
         [...uniqueAccountsMap.entries()].sort((a, b) =>
-          a[1].ACCOUNT.toLowerCase().localeCompare(b[1].ACCOUNT.toLowerCase())
-        )
+          a[1].ACCOUNT.toLowerCase().localeCompare(b[1].ACCOUNT.toLowerCase()),
+        ),
       );
 
       // Set accountOptions for dropdown
       setAccountOptions(
-        Object.values(sortedAccountObj).map((item) => item.ACCOUNT)
+        Object.values(sortedAccountObj).map((item) => item.ACCOUNT),
       );
 
       return sortedAccountObj;
@@ -108,7 +110,7 @@ const NewTrainingRequestModal = ({ open, onClose, onSave }) => {
       const accountData = await fetchAccountList();
       const lobs = Object.keys(accountData[account.toLowerCase()]?.lobs || {});
       setLobOptions(
-        lobs.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+        lobs.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())),
       );
     } catch (error) {
       console.error("Error fetching LOB data:", error);
@@ -121,7 +123,7 @@ const NewTrainingRequestModal = ({ open, onClose, onSave }) => {
       const accountData = await fetchAccountList();
       const tasks = accountData[account.toLowerCase()]?.lobs[lob] || [];
       setTaskOptions(
-        tasks.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+        tasks.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())),
       );
     } catch (error) {
       console.error("Error fetching Task data:", error);
@@ -197,7 +199,9 @@ const NewTrainingRequestModal = ({ open, onClose, onSave }) => {
     };
 
     try {
-      await axios.post(`${SERVER_URL}/api/trainingRequest`, payload);
+      await axios.post(`${SERVER_URL}/api/trainingRequest`, payload, {
+        withCredentials: true,
+      });
       toast.success("Training request submitted successfully.");
       onSave();
       onClose();

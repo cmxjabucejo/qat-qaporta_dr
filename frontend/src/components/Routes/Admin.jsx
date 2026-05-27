@@ -521,6 +521,7 @@ const Admin = ({ user }) => {
                         await axios.put(
                           `${SERVER_URL}/api/admin/update-employee`,
                           selectedEmployee,
+                          { withCredentials: true },
                         );
                         toast.success("✅ Employee updated successfully");
                         setIsEditModalOpen(false);
