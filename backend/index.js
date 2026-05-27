@@ -15,6 +15,7 @@ const { RedisStore: RateLimitRedisStore } = require("rate-limit-redis");
 // 🔐 SECURITY
 const helmet = require("helmet");
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
+const { upload } = require("./utils/upload");
 
 dotenv.config();
 
@@ -115,49 +116,6 @@ const BUCKET_NAME = "cmxdrqarecordings";
 
 /*
 ========================================
-📁 UPLOAD SETUP (GLOBAL)
-========================================
-*/
-const uploadDir = path.join(__dirname, "uploads");
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir);
-}
-
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, uploadDir);
-  },
-  filename: function (req, file, cb) {
-    const timestamp = Date.now();
-    const safeName = file.originalname.replace(/\s+/g, "_");
-    cb(null, `${timestamp}_${safeName}`);
-  },
-});
-
-const upload = multer({
-  storage,
-  fileFilter: (req, file, cb) => {
-    const allowedTypes = [
-      "image/png",
-      "image/jpeg",
-      "image/jpg",
-      "video/mp4",
-      "video/webm",
-      "audio/mpeg",
-      "audio/wav",
-      "audio/mp3",
-    ];
-
-    if (allowedTypes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error("Unsupported file type"), false);
-    }
-  },
-});
-
-/*
-========================================
 🌐 GLOBAL HELPERS
 ========================================
 */
@@ -216,11 +174,14 @@ async function startServer() {
         secret: process.env.SESSION_SECRET,
         resave: false,
         saveUninitialized: false,
+        rolling: true,
+        unset: "destroy",
         cookie: {
           httpOnly: true,
           secure: process.env.NODE_ENV === "production",
-          sameSite: "lax", // OK now (same domain)
+          sameSite: "lax", //"lax"
           maxAge: 1000 * 60 * 60 * 12,
+          path: "/",
         },
       }),
     );
@@ -240,7 +201,7 @@ async function startServer() {
       standardHeaders: true,
       legacyHeaders: false,
       keyGenerator: (req) =>
-        `${req.body?.emailAddress || "noemail"}_${ipKeyGenerator(req.ip)}`,
+        `${req.path}_${req.body?.emailAddress || "noemail"}_${ipKeyGenerator(req.ip)}`,
     });
 
     const generalLimiter = rateLimit({
@@ -284,6 +245,7 @@ async function startServer() {
     */
 
     app.use("/api/sendOTP", otpLimiter);
+    app.use("/api/verifyOTP", otpLimiter);
 
     // 🚫 CRITICAL: skip limiter for multipart
     app.use("/api", (req, res, next) => {

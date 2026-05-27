@@ -8,36 +8,41 @@ const {
 } = require("../middleware/authMiddleware");
 
 // ✅ REPLACEMENT for the old component-based save endpoints (C01–C10 and ZTP)
-router.post("/qa_forms_table", requireAuth, async (req, res) => {
-  try {
-    const connection = await db.getConnection();
-    const data = req.body;
+router.post(
+  "/qa_forms_table",
+  requireAuth,
+  requireRole(...adminRoles),
+  async (req, res) => {
+    try {
+      const connection = await db.getConnection();
+      const data = req.body;
 
-    if (!data.QA_FORM_NAME) {
-      return res.status(400).json({ error: "Missing QA_FORM_NAME." });
-    }
+      if (!data.QA_FORM_NAME) {
+        return res.status(400).json({ error: "Missing QA_FORM_NAME." });
+      }
 
-    const columns = Object.keys(data)
-      .map((col) => `\`${col}\``)
-      .join(", ");
-    const placeholders = Object.keys(data)
-      .map(() => "?")
-      .join(", ");
-    const values = Object.values(data);
+      const columns = Object.keys(data)
+        .map((col) => `\`${col}\``)
+        .join(", ");
+      const placeholders = Object.keys(data)
+        .map(() => "?")
+        .join(", ");
+      const values = Object.values(data);
 
-    const sql = `
+      const sql = `
       INSERT INTO 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_forms_table
       (${columns})
       VALUES (${placeholders})
     `;
 
-    await connection.execute(sql, values);
-    res.status(200).json({ message: "QA Form saved to db_qa_forms_table." });
-  } catch (err) {
-    console.error("❌ Error saving QA form:", err);
-    res.status(500).json({ error: "Insert failed", details: err.message });
-  }
-});
+      await connection.execute(sql, values);
+      res.status(200).json({ message: "QA Form saved to db_qa_forms_table." });
+    } catch (err) {
+      console.error("❌ Error saving QA form:", err);
+      res.status(500).json({ error: "Insert failed", details: err.message });
+    }
+  },
+);
 
 // QA Form Designer
 // Designer
@@ -238,11 +243,15 @@ router.get(
   },
 );
 
-router.get("/qa_form_by_name/:qaFormName", requireAuth, async (req, res) => {
-  const formName = decodeURIComponent(req.params.qaFormName);
+router.get(
+  "/qa_form_by_name/:qaFormName",
+  requireAuth,
+  requireRole(...adminRoles),
+  async (req, res) => {
+    const formName = decodeURIComponent(req.params.qaFormName);
 
-  try {
-    const sqlQuery = `
+    try {
+      const sqlQuery = `
       SELECT 
         fl.QA_FORM_NAME,
         fl.ACCOUNT,
@@ -261,41 +270,42 @@ router.get("/qa_form_by_name/:qaFormName", requireAuth, async (req, res) => {
       LIMIT 1
     `;
 
-    const [rows] = await db.query(sqlQuery, [formName]);
+      const [rows] = await db.query(sqlQuery, [formName]);
 
-    if (rows.length === 0) {
-      return res.status(404).json({ message: "Form not found" });
-    }
-
-    // Build header + details
-    const r = rows[0];
-    const formHeader = {
-      QA_FORM_NAME: r.QA_FORM_NAME,
-      ACCOUNT: r.ACCOUNT,
-      LOB: r.LOB,
-      TASK: r.TASK,
-      CREATED_DATE: r.CREATED_DATE,
-      CREATED_BY: r.CREATED_BY,
-      STATUS: r.STATUS,
-      EMAIL_RECEIPIENT: r.EMAIL_RECEIPIENT, // ✅ pass it out
-      GREEN_MIN: r.GREEN_MIN,
-      YELLOW_MIN: r.YELLOW_MIN,
-      RED_MAX: r.RED_MAX,
-    };
-
-    const formDetails = {};
-    Object.keys(r).forEach((key) => {
-      if (!(key in formHeader)) {
-        formDetails[key] = r[key];
+      if (rows.length === 0) {
+        return res.status(404).json({ message: "Form not found" });
       }
-    });
 
-    res.status(200).json({ header: formHeader, details: formDetails });
-  } catch (error) {
-    console.error("❌ Error fetching form by name:", error);
-    res.status(500).json({ message: "Database error", error });
-  }
-});
+      // Build header + details
+      const r = rows[0];
+      const formHeader = {
+        QA_FORM_NAME: r.QA_FORM_NAME,
+        ACCOUNT: r.ACCOUNT,
+        LOB: r.LOB,
+        TASK: r.TASK,
+        CREATED_DATE: r.CREATED_DATE,
+        CREATED_BY: r.CREATED_BY,
+        STATUS: r.STATUS,
+        EMAIL_RECEIPIENT: r.EMAIL_RECEIPIENT, // ✅ pass it out
+        GREEN_MIN: r.GREEN_MIN,
+        YELLOW_MIN: r.YELLOW_MIN,
+        RED_MAX: r.RED_MAX,
+      };
+
+      const formDetails = {};
+      Object.keys(r).forEach((key) => {
+        if (!(key in formHeader)) {
+          formDetails[key] = r[key];
+        }
+      });
+
+      res.status(200).json({ header: formHeader, details: formDetails });
+    } catch (error) {
+      console.error("❌ Error fetching form by name:", error);
+      res.status(500).json({ message: "Database error", error });
+    }
+  },
+);
 
 //Disabled/Enable QA Form
 router.put(

@@ -4,6 +4,7 @@ const db = require("../config/dbconfig");
 const bcrypt = require("bcrypt");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
+const { requireAuth } = require("../middleware/authMiddleware");
 
 require("dotenv").config();
 
@@ -29,9 +30,6 @@ const transporter = nodemailer.createTransport({
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
-  },
-  tls: {
-    rejectUnauthorized: false,
   },
 });
 
@@ -143,7 +141,7 @@ async function sendNewDeviceAlert({ toEmail, name, ip, userAgent }) {
 👤 USER ACCESS
 ========================================
 */
-router.get("/userAccess", async (req, res) => {
+router.get("/userAccess", requireAuth, async (req, res) => {
   const email = req.query.userid;
 
   if (!email) {
@@ -170,9 +168,9 @@ router.get("/userAccess", async (req, res) => {
     );
 
     if (!rows.length) {
-      return res.status(404).json({
+      return res.status(200).json({
         success: false,
-        message: "User not found",
+        message: "Invalid credentials",
       });
     }
 
@@ -237,9 +235,9 @@ router.post("/check-email", async (req, res) => {
         details: `Access denied. Status: ${rows[0]?.employeestatus || "NOT_FOUND"}`,
       });
 
-      return res.status(403).json({
+      return res.status(200).json({
         success: false,
-        error: "Invalid email address",
+        error: "Invalid credentials",
       });
     }
 
@@ -313,7 +311,7 @@ router.post("/sendOTP", async (req, res) => {
         details: `Access denied. Status: ${status || "NOT_FOUND"}`,
       });
 
-      return res.status(403).json({
+      return res.status(200).json({
         success: false,
         message: "Invalid credentials",
       });

@@ -48,11 +48,6 @@ const Register = () => {
 
       const data = await registerRes.json();
 
-      if (registerRes.status === 409) {
-        setError(data.message || "This email is already registered.");
-        return;
-      }
-
       if (!registerRes.ok || !data.success) {
         setError(data.message || "Registration failed.");
         return;

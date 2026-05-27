@@ -21,9 +21,6 @@ const transporter = nodemailer.createTransport({
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
-  tls: {
-    rejectUnauthorized: false,
-  },
 });
 
 function getUserAgent(req) {
@@ -66,9 +63,9 @@ router.post("/register", async (req, res) => {
 
     if (existing.length > 0) {
       connection.release(); // ✅ RELEASE BEFORE RETURN
-      return res.status(409).json({
+      return res.status(200).json({
         success: false,
-        message: "This email is already registered.",
+        message: "Invalid credentials.",
       });
     }
 
@@ -119,9 +116,9 @@ router.post("/sendOTP-register", async (req, res) => {
         details: "Email already registered",
       });
 
-      return res.status(409).json({
+      return res.status(200).json({
         success: false,
-        message: "Email already registered.",
+        message: "If the account exists, an OTP has been sent.",
       });
     }
 

@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../config/dbconfig");
-const upload = require("../utils/upload");
+const { upload, validateUploadedFile } = require("../utils/upload");
 const { s3, BUCKET_NAME } = require("../utils/s3");
 const transporter = require("../utils/mailer");
 const fs = require("fs");
@@ -14,29 +14,34 @@ const {
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:3000";
 
-router.get("/audit_by_id/:id", requireAuth, async (req, res) => {
-  const { id } = req.params;
-  try {
-    const [rows] = await db.query(
-      `SELECT * FROM 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_audits WHERE ID = ?`,
-      [id],
-    );
+router.get(
+  "/audit_by_id/:id",
+  requireAuth,
+  requireRole(...adminRoles),
+  async (req, res) => {
+    const { id } = req.params;
+    try {
+      const [rows] = await db.query(
+        `SELECT * FROM 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_audits WHERE ID = ?`,
+        [id],
+      );
 
-    if (rows.length === 0) {
-      return res.status(404).json({ message: "Audit not found" });
+      if (rows.length === 0) {
+        return res.status(404).json({ message: "Audit not found" });
+      }
+
+      res.status(200).json(rows[0]);
+    } catch (error) {
+      console.error("❌ Error fetching audit:", error);
+      res.status(500).json({ message: "Database error", error });
     }
-
-    res.status(200).json(rows[0]);
-  } catch (error) {
-    console.error("❌ Error fetching audit:", error);
-    res.status(500).json({ message: "Database error", error });
-  }
-});
+  },
+);
 
 router.post(
   "/save_qa_audit",
   requireAuth,
-  requireRole("...adminRoles"),
+  requireRole(...adminRoles),
   upload.single("media"),
   async (req, res) => {
     const connection = await db.getConnection();
@@ -46,6 +51,7 @@ router.post(
 
       // 🔼 Upload to S3 if media file exists
       if (req.file) {
+        await validateUploadedFile(req.file.path);
         const file = req.file;
         const timestamp = Date.now();
         const uniqueKey = `qa-audits/${timestamp}-${file.originalname}`;
@@ -398,6 +404,15 @@ router.post(
         mediaUrl: data.MEDIA_S3_URL || null,
       });
     } catch (err) {
+      try {
+        fs.unlinkSync(req.file.path);
+        console.log(`🧹 Invalid temp file removed: ${req.file.path}`);
+      } catch (cleanupErr) {
+        console.warn(
+          `⚠️ Failed to remove invalid temp file: ${req.file.path}`,
+          cleanupErr.message,
+        );
+      }
       console.error("❌ Insert failed:", err);
       res.status(500).send({ error: "Insert failed", details: err.message });
     } finally {
@@ -406,38 +421,56 @@ router.post(
   },
 );
 
-router.get("/media/:s3Key", requireAuth, async (req, res) => {
-  const { s3Key } = req.params;
+router.get(
+  "/media/:s3Key",
+  requireAuth,
+  requireRole(...adminRoles),
+  async (req, res) => {
+    const { s3Key } = req.params;
 
-  if (!s3Key) {
-    return res.status(400).json({ error: "Missing S3 key" });
-  }
+    if (!s3Key) {
+      return res.status(400).json({ error: "Missing S3 key" });
+    }
 
-  const s3Params = {
-    Bucket: BUCKET_NAME,
-    Key: decodeURIComponent(s3Key), // handle URL-encoded keys
-    Expires: 300, // 5 minutes
-  };
+    const s3Params = {
+      Bucket: BUCKET_NAME,
+      Key: decodeURIComponent(s3Key), // handle URL-encoded keys
+      Expires: 300, // 5 minutes
+    };
 
-  try {
-    const signedUrl = await s3.getSignedUrlPromise("getObject", s3Params);
-    res.json({ url: signedUrl });
-  } catch (err) {
-    console.error("❌ Failed to generate signed URL:", err);
-    res.status(500).json({ error: "Could not generate media access link." });
-  }
-});
+    try {
+      const signedUrl = await s3.getSignedUrlPromise("getObject", s3Params);
+      res.json({ url: signedUrl });
+    } catch (err) {
+      console.error("❌ Failed to generate signed URL:", err);
+      res.status(500).json({ error: "Could not generate media access link." });
+    }
+  },
+);
 
 //Get QA Audits
 router.get("/qaAuditData", requireAuth, async (req, res) => {
-  const query = `
+  const isadmin = adminRoles.includes(req.session.user.userLevel);
+  let query = "";
+  if (isadmin) {
+    query = `
     SELECT * 
     FROM 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_audits 
     WHERE SITE = 'DR' 
     ORDER BY ID DESC;`;
+  } else {
+    query = `
+    SELECT * 
+    FROM 1004_cmx_appdata_qaportal_database_dr.db_cmxdr_qa_audits 
+    WHERE SITE = 'DR' AND TRIM(AGENT_ID)=?
+    ORDER BY ID DESC;`;
+  }
 
   try {
-    const [result] = await db.query(query);
+    const [result] = await db.query(
+      query,
+      isadmin ? [] : [req.session.user.empId.trim()],
+    );
     // console.log("Fetched Data:", result); // Logs the data to the VSCode terminal
     res.json(result);
   } catch (error) {
