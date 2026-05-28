@@ -170,6 +170,8 @@ const OtpVerification = () => {
     } catch (err) {
       console.error(err);
       setError("Verification failed.");
+    } finally {
+      setIsVerifying(false);
     }
   };
 
@@ -253,9 +255,13 @@ const OtpVerification = () => {
     <div className="min-h-screen flex items-center justify-center px-4 bg-[#061326]">
       <div className="bg-white/10 border border-white/30 backdrop-blur-lg text-white px-10 py-7 rounded-xl w-full max-w-md">
         <h2 className="text-lg font-bold text-center mb-2">QA Portal</h2>
-
-        <p className="text-sm mb-4 text-center">
-          OTP sent to <strong>{emailAddress}</strong>
+        <p className="text-sm text-white/80 text-center mb-6">
+          {`If the request is valid, an OTP will be sent to ${emailAddress}`}
+          <br />
+        </p>
+        <p className="text-sm text-white/80 text-center mb-6">
+          Enter the one-time code below
+          <br />
         </p>
 
         <input

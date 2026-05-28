@@ -7,6 +7,8 @@ const nodemailer = require("nodemailer");
 
 const OTP_EXPIRY_MINUTES = 3;
 const MAX_VERIFY_ATTEMPTS = 5;
+const GENERIC_AUTH_MESSAGE = "Invalid credentials or authentication request.";
+const IFVALID_AUTH_MESSAGE = "If the request is valid, an OTP will be sent.";
 
 function getClientIp(req) {
   const forwarded = req.headers["x-forwarded-for"];
@@ -45,6 +47,33 @@ function buildUser(user) {
   };
 }
 
+async function writeAuditLog({
+  email,
+  eventType,
+  status,
+  ipAddress,
+  userAgent,
+  details,
+}) {
+  try {
+    await db.execute(
+      `INSERT INTO 0006_cmx_auth_handler_qaportal_dr.auth_audit_log_qaportal_dr
+       (email, event_type, status, ip_address, user_agent, details)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        email || "UNKNOWN", // ✅ FIX HERE
+        eventType,
+        status,
+        ipAddress,
+        userAgent,
+        details || "",
+      ],
+    );
+  } catch (err) {
+    console.error("Audit log error:", err.message);
+  }
+}
+
 router.post("/register", async (req, res) => {
   const { email, firstname, lastname, phone_num } = req.body;
 
@@ -64,8 +93,8 @@ router.post("/register", async (req, res) => {
     if (existing.length > 0) {
       connection.release(); // ✅ RELEASE BEFORE RETURN
       return res.status(200).json({
-        success: false,
-        message: "Invalid credentials.",
+        success: true,
+        message: IFVALID_AUTH_MESSAGE,
       });
     }
 
@@ -74,7 +103,7 @@ router.post("/register", async (req, res) => {
 
     return res.status(202).json({
       success: true,
-      message: "OTP required to complete registration.",
+      message: IFVALID_AUTH_MESSAGE,
     });
   } catch (err) {
     console.error("❌ Error in /api/register:", err);
@@ -107,6 +136,9 @@ router.post("/sendOTP-register", async (req, res) => {
     );
 
     if (existing.length > 0) {
+      const fakeChallengeId = crypto.randomUUID();
+      const fakeExpires = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60000);
+
       await writeAuditLog({
         email: emailAddress,
         eventType: "SEND_OTP_REGISTER",
@@ -117,8 +149,10 @@ router.post("/sendOTP-register", async (req, res) => {
       });
 
       return res.status(200).json({
-        success: false,
-        message: "If the account exists, an OTP has been sent.",
+        success: true,
+        message: IFVALID_AUTH_MESSAGE,
+        challengeId: fakeChallengeId,
+        expiresAt: fakeExpires,
       });
     }
 
@@ -228,7 +262,7 @@ router.post("/verifyOTP-register", async (req, res) => {
     if (!rows.length) {
       return res.status(400).json({
         success: false,
-        message: "Invalid OTP session.",
+        message: GENERIC_AUTH_MESSAGE,
       });
     }
 
@@ -238,14 +272,14 @@ router.post("/verifyOTP-register", async (req, res) => {
     if (c.status !== "pending") {
       return res.status(400).json({
         success: false,
-        message: "OTP session invalid.",
+        message: GENERIC_AUTH_MESSAGE,
       });
     }
 
     if (new Date() > new Date(c.expires_at)) {
       return res.status(400).json({
         success: false,
-        message: "OTP expired.",
+        message: GENERIC_AUTH_MESSAGE,
       });
     }
 
@@ -254,7 +288,7 @@ router.post("/verifyOTP-register", async (req, res) => {
     if (!match) {
       return res.status(401).json({
         success: false,
-        message: "Invalid OTP.",
+        message: GENERIC_AUTH_MESSAGE,
       });
     }
 
@@ -297,7 +331,6 @@ router.post("/verifyOTP-register", async (req, res) => {
     });
   } catch (err) {
     console.error("VERIFY REGISTER OTP error:", err);
-
     return res.status(500).json({
       success: false,
       message: "Registration failed.",

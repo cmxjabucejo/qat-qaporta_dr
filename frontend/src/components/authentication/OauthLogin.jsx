@@ -38,40 +38,6 @@ const OauthLogin = () => {
     setIsSending(true);
 
     try {
-      /*
-      ========================================
-      🔍 CHECK EMAIL
-      ========================================
-      */
-      const checkRes = await fetch(`${SERVER_URL}/api/check-email`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include", // ✅ REQUIRED FOR SESSION
-        body: JSON.stringify({ email }),
-      });
-
-      const checkData = await checkRes.json();
-
-      if (!checkRes.ok || !checkData.success) {
-        setError(checkData.error || "Invalid credentials.");
-        return;
-      }
-
-      const user = checkData.user || {};
-
-      /*
-      ========================================
-      🟡 STORE PENDING USER
-      ========================================
-      */
-      UserService.setPendingUser({
-        email,
-        firstname: user.firstname || "",
-        lastname: user.lastname || "",
-      });
-
       localStorage.setItem("pendingEmail", email);
 
       /*

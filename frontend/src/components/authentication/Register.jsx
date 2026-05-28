@@ -33,27 +33,6 @@ const Register = () => {
     setIsSubmitting(true);
 
     try {
-      // ✅ STEP 1: CHECK IF USER EXISTS
-      const registerRes = await apiFetch(`${SERVER_URL}/api/register`, {
-        method: "POST",
-        body: JSON.stringify({
-          email: trimmedEmail,
-          phone_num: trimmedPhone,
-          firstname: trimmedFirst,
-          lastname: trimmedLast,
-        }),
-      });
-
-      if (!registerRes) return;
-
-      const data = await registerRes.json();
-
-      if (!registerRes.ok || !data.success) {
-        setError(data.message || "Registration failed.");
-        return;
-      }
-
-      // ✅ STEP 2: STORE USER DATA (needed for verify step)
       localStorage.setItem(
         "pendingUserData",
         JSON.stringify({

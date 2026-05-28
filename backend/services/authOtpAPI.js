@@ -17,6 +17,8 @@ const OTP_EXPIRY_MINUTES = 3;
 const MAX_VERIFY_ATTEMPTS = 5;
 const RESEND_COOLDOWN_SECONDS = 60;
 const SESSION_COOKIE_NAME = process.env.SESSION_NAME || "cmx_qa_dr_session";
+const GENERIC_AUTH_MESSAGE = "Invalid credentials or authentication request.";
+const IFVALID_AUTH_MESSAGE = "If the request is valid, an OTP will be sent.";
 
 /*
 ========================================
@@ -251,7 +253,6 @@ router.post("/check-email", async (req, res) => {
 
     return res.json({
       success: true,
-      user: buildUser(rows[0]),
     });
   } catch (err) {
     console.error("Email check DB error:", err);
@@ -302,6 +303,9 @@ router.post("/sendOTP", async (req, res) => {
     const status = userRows[0]?.employeestatus?.trim();
 
     if (!userRows.length || !allowedStatuses.includes(status)) {
+      const fakeChallengeId = crypto.randomUUID();
+      const fakeExpires = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60000);
+
       await writeAuditLog({
         email: emailAddress,
         eventType: "SEND_OTP",
@@ -312,8 +316,10 @@ router.post("/sendOTP", async (req, res) => {
       });
 
       return res.status(200).json({
-        success: false,
-        message: "Invalid credentials",
+        success: true,
+        message: IFVALID_AUTH_MESSAGE,
+        challengeId: fakeChallengeId,
+        expiresAt: fakeExpires,
       });
     }
 
@@ -425,6 +431,7 @@ router.post("/sendOTP", async (req, res) => {
 
     return res.json({
       success: true,
+      message: IFVALID_AUTH_MESSAGE,
       challengeId,
       expiresAt,
     });
@@ -476,7 +483,7 @@ router.post("/verifyOTP", async (req, res) => {
     if (!rows.length) {
       return res.status(400).json({
         success: false,
-        message: "Invalid OTP session.",
+        message: GENERIC_AUTH_MESSAGE,
       });
     }
 
@@ -485,7 +492,7 @@ router.post("/verifyOTP", async (req, res) => {
     if (c.status !== "pending") {
       return res.status(400).json({
         success: false,
-        message: "OTP session is no longer valid.",
+        message: GENERIC_AUTH_MESSAGE,
       });
     }
 
@@ -508,7 +515,7 @@ router.post("/verifyOTP", async (req, res) => {
 
       return res.status(400).json({
         success: false,
-        message: "OTP expired.",
+        message: GENERIC_AUTH_MESSAGE,
       });
     }
 
@@ -555,10 +562,7 @@ router.post("/verifyOTP", async (req, res) => {
 
       return res.status(newCount >= c.max_attempts ? 429 : 401).json({
         success: false,
-        message:
-          newCount >= c.max_attempts
-            ? "Too many attempts. Request new OTP."
-            : "Invalid OTP.",
+        message: GENERIC_AUTH_MESSAGE,
       });
     }
 
@@ -595,7 +599,7 @@ router.post("/verifyOTP", async (req, res) => {
 
       return res.status(403).json({
         success: false,
-        message: "User not allowed.",
+        message: GENERIC_AUTH_MESSAGE,
       });
     }
 
