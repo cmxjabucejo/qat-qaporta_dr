@@ -1,4 +1,5 @@
 const dotenv = require("dotenv");
+dotenv.config();
 
 const { S3Client } = require("@aws-sdk/client-s3");
 
