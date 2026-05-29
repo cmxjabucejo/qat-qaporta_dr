@@ -3,6 +3,9 @@ const router = express.Router();
 const db = require("../config/dbconfig");
 const { upload, validateUploadedFile } = require("../utils/upload");
 const { s3, BUCKET_NAME } = require("../utils/s3");
+const { PutObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
+
+const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const transporter = require("../utils/mailer");
 const fs = require("fs");
 const {
@@ -61,11 +64,17 @@ router.post(
           Key: uniqueKey,
           Body: fs.createReadStream(file.path),
           ContentType: file.mimetype,
-          ACL: "private",
         };
 
         try {
-          await s3.upload(s3Params).promise();
+          await s3.send(
+            new PutObjectCommand({
+              Bucket: BUCKET_NAME,
+              Key: uniqueKey,
+              Body: fs.createReadStream(file.path),
+              ContentType: file.mimetype,
+            }),
+          );
           console.log(`✅ Media uploaded to S3: ${uniqueKey}`);
         } catch (uploadError) {
           console.error(
@@ -439,7 +448,12 @@ router.get(
     };
 
     try {
-      const signedUrl = await s3.getSignedUrlPromise("getObject", s3Params);
+      const command = new GetObjectCommand({
+        Bucket: BUCKET_NAME,
+        Key: decodeURIComponent(s3Key),
+      });
+
+      const signedUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
       res.json({ url: signedUrl });
     } catch (err) {
       console.error("❌ Failed to generate signed URL:", err);

@@ -1,7 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
-const AWS = require("aws-sdk");
+const { s3, BUCKET_NAME } = require("./utils/s3");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
@@ -105,14 +105,6 @@ app.use(
 ☁️ AWS CONFIG (GLOBAL)
 ========================================
 */
-AWS.config.update({
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-  region: process.env.AWS_REGION,
-});
-
-const s3 = new AWS.S3();
-const BUCKET_NAME = "cmxdrqarecordings";
 
 /*
 ========================================

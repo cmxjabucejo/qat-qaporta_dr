@@ -1,15 +1,18 @@
 const dotenv = require("dotenv");
 
-const AWS = require("aws-sdk");
+const { S3Client } = require("@aws-sdk/client-s3");
 
-AWS.config.update({
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+const s3 = new S3Client({
   region: process.env.AWS_REGION,
+  credentials: {
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+  },
 });
-
-const s3 = new AWS.S3();
 
 const BUCKET_NAME = "cmxdrqarecordings";
 
-module.exports = { s3, BUCKET_NAME };
+module.exports = {
+  s3,
+  BUCKET_NAME,
+};

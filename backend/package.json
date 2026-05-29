@@ -12,8 +12,9 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "aws-sdk": "^2.1692.0",
-    "bcrypt": "^5.1.1",
+    "@aws-sdk/client-s3": "^3.1056.0",
+    "@aws-sdk/s3-request-presigner": "^3.1056.0",
+    "bcryptjs": "^3.0.3",
     "connect-redis": "^9.0.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
@@ -25,7 +26,7 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.2",
     "mysql2": "^3.12.0",
-    "nodemailer": "^6.10.0",
+    "nodemailer": "^8.0.10",
     "rate-limit-redis": "^5.0.0",
     "redis": "^5.12.1"
   },
