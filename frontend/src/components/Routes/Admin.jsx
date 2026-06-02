@@ -7,6 +7,7 @@ import Header from "../common/Header";
 import Sidebar from "../common/Sidebar";
 import searchIcon from "../../assets/search_symbol.png";
 import { apiFetch } from "../lib/apiFetch";
+import { api } from "../lib/axiosInterceptor";
 
 const Admin = ({ user }) => {
   const [formData, setFormData] = useState({
@@ -518,7 +519,7 @@ const Admin = ({ user }) => {
                       }
 
                       try {
-                        await axios.put(
+                        await api.put(
                           `${SERVER_URL}/api/admin/update-employee`,
                           selectedEmployee,
                           { withCredentials: true },

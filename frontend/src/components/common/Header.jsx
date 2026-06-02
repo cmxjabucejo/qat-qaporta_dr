@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
 import UserProfileModal from "../common/ProfilePage.jsx";
 import profilePlaceholderIcon from "../../assets/profile_placeholder.png";
 import cmxLogo from "../../assets/CMX.png";
@@ -8,6 +7,7 @@ import logoutIcon from "../../assets/logout_icon.png";
 import { SERVER_URL } from "../lib/constants.js";
 import "./Header.css";
 import UserService from "../service/UserService.js";
+import { useCsrfStore } from "../../store/csrfStore.js";
 
 // Reusable Logout Modal
 const LogoutModal = ({ isVisible, onConfirm, onCancel }) => {
@@ -37,6 +37,7 @@ const Header = ({ pageTitle = "Dashboard" }) => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isModalOpen, setModalOpen] = useState(false);
   const [isLogoutModalVisible, setIsLogoutModalVisible] = useState(false);
+  const { csrfToken } = useCsrfStore();
   // const [userRole, setUserRole] = useState("");
   // const [userId, setUserId] = useState("");
 
@@ -91,6 +92,7 @@ const Header = ({ pageTitle = "Dashboard" }) => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
         },
         credentials: "include",
         body: JSON.stringify({
@@ -133,6 +135,7 @@ const Header = ({ pageTitle = "Dashboard" }) => {
       });
 
       UserService.logout(); // clear localStorage
+      useCsrfStore.getState().clearCsrfToken();
 
       navigate("/OauthLogin");
     } catch (err) {

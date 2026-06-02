@@ -3,11 +3,11 @@ import Sidebar from "../common/Sidebar.jsx";
 import Header from "../common/Header.jsx";
 import Footer from "../common/Footer.jsx";
 import { SERVER_URL } from "../lib/constants.js";
-import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Select from "react-select";
 import { apiFetch } from "../lib/apiFetch.js";
+import { api } from "../lib/axiosInterceptor.js";
 
 const QAForms = ({ user }) => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -516,7 +516,7 @@ const QAForms = ({ user }) => {
         formPayload.append("media", formData.media); // Add uploaded file
       }
 
-      const { data } = await axios.post(
+      const { data } = await api.post(
         `${SERVER_URL}/api/save_qa_audit`,
         formPayload,
         {

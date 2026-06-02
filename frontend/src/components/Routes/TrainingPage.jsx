@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import Sidebar from "../common/Sidebar.jsx";
 import Header from "../common/Header.jsx";
 import Footer from "../common/Footer.jsx";
-import axios from "axios";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { SERVER_URL } from "../lib/constants.js";
@@ -12,6 +11,7 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import EditTrainingModal from "./EditTrainingModal.jsx";
 import NewTrainingRequestModal from "./NewTrainingRequestModal";
+import { api } from "../lib/axiosInterceptor.js";
 
 const TrainingPage = () => {
   const navigate = useNavigate();
@@ -43,7 +43,7 @@ const TrainingPage = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(`${SERVER_URL}/api/trainingRequest`, {
+      const response = await api.get(`${SERVER_URL}/api/trainingRequest`, {
         withCredentials: true,
       });
       if (Array.isArray(response.data)) {

@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
 import { SERVER_URL } from "../lib/constants.js";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { api } from "../lib/axiosInterceptor.js";
+import { useCsrfStore } from "../../store/csrfStore.js";
 
 const NewTrainingRequestModal = ({ open, onClose, onSave }) => {
+  const { csrfToken } = useCsrfStore();
   const [accountOptions, setAccountOptions] = useState([]);
   const [lobOptions, setLobOptions] = useState([]);
   const [taskOptions, setTaskOptions] = useState([]);
@@ -50,6 +52,9 @@ const NewTrainingRequestModal = ({ open, onClose, onSave }) => {
     try {
       const response = await fetch(`${SERVER_URL}/api/accountList`, {
         credentials: "include",
+        headers: {
+          "X-CSRF-Token": csrfToken,
+        },
       });
       if (!response.ok) throw new Error("Failed to fetch account list");
 
@@ -199,7 +204,7 @@ const NewTrainingRequestModal = ({ open, onClose, onSave }) => {
     };
 
     try {
-      await axios.post(`${SERVER_URL}/api/trainingRequest`, payload, {
+      await api.post(`${SERVER_URL}/api/trainingRequest`, payload, {
         withCredentials: true,
       });
       toast.success("Training request submitted successfully.");

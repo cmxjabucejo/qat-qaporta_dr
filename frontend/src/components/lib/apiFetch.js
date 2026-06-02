@@ -1,3 +1,5 @@
+import { useCsrfStore } from "../../store/csrfStore";
+
 function handleSessionExpiry() {
   console.warn("Session expired");
 
@@ -23,6 +25,7 @@ function getDeviceId() {
 
 export async function apiFetch(url, options = {}) {
   try {
+    const csrfToken = useCsrfStore.getState().csrfToken;
     const deviceId = getDeviceId();
 
     const res = await fetch(url, {
@@ -31,6 +34,9 @@ export async function apiFetch(url, options = {}) {
         "Content-Type": "application/json",
         "x-device-id": deviceId, // 🔥 ADD THIS
         ...(options.headers || {}),
+        ...(csrfToken && {
+          "X-CSRF-Token": csrfToken,
+        }),
       },
       ...options,
     });

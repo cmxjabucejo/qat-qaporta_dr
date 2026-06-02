@@ -4,9 +4,9 @@ import Header from "../common/Header.jsx";
 import Footer from "../common/Footer.jsx";
 import UserService from "../service/UserService";
 import { SERVER_URL } from "../lib/constants.js";
-import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { api } from "../lib/axiosInterceptor.js";
 
 const QAForms = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -124,7 +124,7 @@ const QAForms = () => {
     const fetchEmployees = async () => {
       try {
         console.log("🔍 Fetching employees...");
-        const response = await axios.get(`${SERVER_URL}/api/employees`, {
+        const response = await api.get(`${SERVER_URL}/api/employees`, {
           withCredentials: true,
         });
 
@@ -207,7 +207,7 @@ const QAForms = () => {
         console.log("EMPLOYEEID:", EMPLOYEEID);
         if (!EMPLOYEEID) return;
 
-        const res = await axios.get(`${SERVER_URL}/api/userDetails`, {
+        const res = await api.get(`${SERVER_URL}/api/userDetails`, {
           withCredentials: true,
           params: { EMPLOYEEID }, // ✅ Use EMPLOYEEID, NOT userID
         });
@@ -281,7 +281,7 @@ const QAForms = () => {
         selectedTask,
       });
 
-      const res = await axios.get(`${SERVER_URL}/api/qaForms`, {
+      const res = await api.get(`${SERVER_URL}/api/qaForms`, {
         withCredentials: true,
         params: {
           account: selectedAccount,
@@ -471,11 +471,9 @@ const QAForms = () => {
     console.log("📤 Submitting Data:", submissionData);
 
     try {
-      const res = await axios.post(
-        `${SERVER_URL}/api/qa/save`,
-        submissionData,
-        { withCredentials: true },
-      );
+      const res = await api.post(`${SERVER_URL}/api/qa/save`, submissionData, {
+        withCredentials: true,
+      });
 
       if (res.status === 201) {
         toast.success("QA responses submitted successfully!", {

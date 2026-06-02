@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import Sidebar from "../common/Sidebar.jsx";
 import Header from "../common/Header.jsx";
 import Footer from "../common/Footer.jsx";
-import axios from "axios";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { SERVER_URL } from "../lib/constants.js";
@@ -298,43 +297,90 @@ const Home = ({ user }) => {
 
   // add near other handlers in Home
   const handleDownloadExcel = async () => {
-    // dynamic import so bundle stays light
-    const XLSX = await import("xlsx");
+    const ExcelJS = (await import("exceljs")).default;
 
-    // map only the columns you render in the table
-    const data = filteredRows.map((r) => ({
-      "QA Form": r.QA_FORM_NAME ?? "",
-      "Evaluation Date": r.EVALUATION_DATE
-        ? new Date(r.EVALUATION_DATE).toISOString().split("T")[0]
-        : "",
-      "Evaluation Type": r.EVALUATION_TYPE ?? "",
-      Auditor: r.EVALUATOR_NAME ?? "",
-      Supervisor: r.SUPERVISOR_NAME ?? "",
-      Agent: r.AGENT_NAME ?? "",
-      "QA Score":
-        r.QA_SCORE !== undefined && r.QA_SCORE !== null
-          ? Number(r.QA_SCORE)
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Audits");
+
+    // Define columns
+    worksheet.columns = [
+      { header: "QA Form", key: "qaForm", width: 40 },
+      { header: "Evaluation Date", key: "evaluationDate", width: 20 },
+      { header: "Evaluation Type", key: "evaluationType", width: 20 },
+      { header: "Auditor", key: "auditor", width: 30 },
+      { header: "Supervisor", key: "supervisor", width: 30 },
+      { header: "Agent", key: "agent", width: 30 },
+      { header: "QA Score", key: "qaScore", width: 15 },
+      { header: "Status", key: "status", width: 15 },
+    ];
+
+    // Header styling
+    worksheet.getRow(1).font = {
+      bold: true,
+      color: { argb: "FFFFFFFF" },
+    };
+
+    worksheet.getRow(1).fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "4D68AA" },
+    };
+
+    worksheet.getRow(1).alignment = {
+      vertical: "middle",
+      horizontal: "center",
+    };
+
+    // Add data rows
+    filteredRows.forEach((r) => {
+      worksheet.addRow({
+        qaForm: r.QA_FORM_NAME ?? "",
+        evaluationDate: r.EVALUATION_DATE
+          ? new Date(r.EVALUATION_DATE).toISOString().split("T")[0]
           : "",
-      Status: r.STATUS ?? "",
-    }));
+        evaluationType: r.EVALUATION_TYPE ?? "",
+        auditor: r.EVALUATOR_NAME ?? "",
+        supervisor: r.SUPERVISOR_NAME ?? "",
+        agent: r.AGENT_NAME ?? "",
+        qaScore:
+          r.QA_SCORE !== undefined && r.QA_SCORE !== null
+            ? Number(r.QA_SCORE)
+            : "",
+        status: r.STATUS ?? "",
+      });
+    });
 
-    const ws = XLSX.utils.json_to_sheet(data);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Audits");
+    // Add borders to all cells
+    worksheet.eachRow((row) => {
+      row.eachCell((cell) => {
+        cell.border = {
+          top: { style: "thin" },
+          left: { style: "thin" },
+          bottom: { style: "thin" },
+          right: { style: "thin" },
+        };
+      });
+    });
 
-    const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-    const blob = new Blob([wbout], {
+    // Generate file
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    const blob = new Blob([buffer], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
 
     const url = URL.createObjectURL(blob);
+
     const a = document.createElement("a");
     a.href = url;
+
     const today = new Date().toISOString().slice(0, 10);
     a.download = `cmx-audits-${today}.xlsx`;
+
     document.body.appendChild(a);
     a.click();
-    a.remove();
+    document.body.removeChild(a);
+
     URL.revokeObjectURL(url);
   };
 

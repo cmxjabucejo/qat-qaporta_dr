@@ -6,6 +6,7 @@ const {
   requireRole,
   adminRoles,
 } = require("../middleware/authMiddleware");
+const validator = require("validator");
 
 // POST /api/admin/add-employee
 router.post(
@@ -14,9 +15,7 @@ router.post(
   requireRole(...adminRoles),
   async (req, res) => {
     const isEmailAllowed = (email, allowedDomains = []) => {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-      if (!emailRegex.test(email)) return false;
+      if (!validator.isEmail(email)) return false;
 
       const domain = email.split("@")[1].toLowerCase();
 

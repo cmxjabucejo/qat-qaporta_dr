@@ -12,10 +12,28 @@ const { createClient } = require("redis");
 const { RedisStore: SessionStore } = require("connect-redis");
 const { RedisStore: RateLimitRedisStore } = require("rate-limit-redis");
 
+const { doubleCsrf } = require("csrf-csrf");
+const cookieParser = require("cookie-parser");
+
 // 🔐 SECURITY
 const helmet = require("helmet");
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const { upload } = require("./utils/upload");
+
+const { generateCsrfToken, doubleCsrfProtection } = doubleCsrf({
+  getSecret: () => process.env.SESSION_SECRET,
+  // required in csrf-csrf v4
+  getSessionIdentifier: (req) => req.sessionID,
+  cookieName: "__Host-csrf-token",
+  cookieOptions: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+  },
+  size: 64,
+  ignoredMethods: ["GET", "HEAD", "OPTIONS"],
+});
 
 dotenv.config();
 
@@ -39,9 +57,13 @@ const PORT = process.env.SERVER_PORT || 5006;
 ========================================
 🔧 MIDDLEWARE
 ========================================
+
 */
+
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.set("trust proxy", 1);
+app.use(cookieParser());
 
 const FRONTEND_URL = process.env.FRONTEND_URL;
 const isProduction = process.env.NODE_ENV === "production";
@@ -96,7 +118,12 @@ app.use(
     origin: [FRONTEND_URL],
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     credentials: true,
-    allowedHeaders: ["Content-Type", "Authorization", "x-device-id"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "x-device-id",
+      "X-CSRF-Token",
+    ],
   }),
 );
 
@@ -171,12 +198,17 @@ async function startServer() {
         cookie: {
           httpOnly: true,
           secure: process.env.NODE_ENV === "production",
-          sameSite: "lax", //"lax"
+          sameSite: "strict", //"lax"
           maxAge: 1000 * 60 * 60 * 12,
           path: "/",
         },
       }),
     );
+
+    app.get("/api/csrf-token", (req, res) => {
+      const csrfToken = generateCsrfToken(req, res);
+      res.json({ csrfToken });
+    });
 
     /*
     ========================================
@@ -273,6 +305,7 @@ async function startServer() {
 📡 API ROUTES
 ========================================
 */
+    app.use(doubleCsrfProtection);
     app.use("/api", require("./services/qaLookupAPI"));
     app.use("/api", require("./services/employeeAPI"));
     app.use("/api", require("./services/qaFormsAPI"));

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useLocation, Link } from "react-router-dom";
-import axios from "axios";
 import Header from "../common/Header.jsx";
 import Footer from "../common/Footer.jsx";
 import Sidebar from "../common/Sidebar.jsx";

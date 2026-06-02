@@ -5,6 +5,8 @@ import { SERVER_URL } from "../lib/constants";
 import pkg from "../../../package.json";
 import { apiFetch } from "../lib/apiFetch";
 import UserService from "../service/UserService";
+import { getCSRFToken } from "../service/CSRFService";
+import { useCsrfStore } from "../../store/csrfStore";
 
 const OtpVerification = () => {
   const otpRef = useRef(null);
@@ -132,6 +134,8 @@ const OtpVerification = () => {
         return;
       }
 
+      const csrfToken = await getCSRFToken();
+      useCsrfStore.getState().setCsrfToken(csrfToken);
       setSuccess("OTP verified successfully!");
 
       // ✅ SAVE USER LOCALLY (UI PURPOSE)

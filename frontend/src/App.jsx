@@ -22,6 +22,7 @@ import SessionWarningModal from "./components/common/SessionWarningModal";
 
 import useUnifiedSessionTimer from "./components/lib/useUnifiedSessionTimer";
 import { SERVER_URL } from "./components/lib/constants";
+import { useCsrfStore } from "./store/csrfStore";
 
 /*
 ========================================
@@ -90,6 +91,7 @@ export default function App() {
   const [isAuthed, setIsAuthed] = useState(null);
   const [user, setUser] = useState(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const { csrfToken } = useCsrfStore();
 
   /*
   ========================================
@@ -101,7 +103,11 @@ export default function App() {
       await fetch(`${SERVER_URL}/api/logout`, {
         method: "POST",
         credentials: "include",
+        headers: {
+          "X-CSRF-Token": csrfToken,
+        },
       });
+      useCsrfStore().getState().clearCsrfToken();
     } catch (e) {}
 
     setSessionExpired(true);
@@ -138,6 +144,9 @@ export default function App() {
           method: "GET",
           credentials: "include",
           cache: "no-store",
+          headers: {
+            "X-CSRF-Token": csrfToken,
+          },
         });
 
         if (res.status === 401) {

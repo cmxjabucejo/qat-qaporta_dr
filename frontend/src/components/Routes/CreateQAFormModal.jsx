@@ -5,6 +5,7 @@ import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { apiFetch } from "../lib/apiFetch.js";
+import { api } from "../lib/axiosInterceptor.js";
 
 const initialFormData = {
   formName: "",
@@ -143,7 +144,7 @@ const CreateQAFormModal = ({
 
   const fetchLobList = async (account) => {
     try {
-      const response = await axios.get(`${SERVER_URL}/api/lobList`, {
+      const response = await api.get(`${SERVER_URL}/api/lobList`, {
         withCredentials: true,
         params: { account },
       });
@@ -159,7 +160,7 @@ const CreateQAFormModal = ({
 
   const fetchTaskList = async (account, lob) => {
     try {
-      const response = await axios.get(`${SERVER_URL}/api/taskList`, {
+      const response = await api.get(`${SERVER_URL}/api/taskList`, {
         withCredentials: true,
         params: { account, lob },
       });

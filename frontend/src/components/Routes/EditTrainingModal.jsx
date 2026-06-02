@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
 import { SERVER_URL } from "../lib/constants";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { api } from "../lib/axiosInterceptor";
 
 const EditTrainingModal = ({ open, onClose, trainingData, onSave }) => {
   const [formData, setFormData] = useState({});
@@ -25,7 +25,7 @@ const EditTrainingModal = ({ open, onClose, trainingData, onSave }) => {
   useEffect(() => {
     const fetchTrainerList = async () => {
       try {
-        const response = await axios.get(`${SERVER_URL}/api/trainerList`, {
+        const response = await api.get(`${SERVER_URL}/api/trainerList`, {
           withCredentials: true,
         });
         setTrainerList(response.data || []);
@@ -61,7 +61,7 @@ const EditTrainingModal = ({ open, onClose, trainingData, onSave }) => {
     };
 
     try {
-      await axios.put(
+      await api.put(
         `${SERVER_URL}/api/trainingRequest/${formData.id}`,
         payload,
       );

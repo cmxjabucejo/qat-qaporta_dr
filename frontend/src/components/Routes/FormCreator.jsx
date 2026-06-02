@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import Sidebar from "../common/Sidebar.jsx";
 import Header from "../common/Header.jsx";
 import Footer from "../common/Footer.jsx";
-import axios from "axios";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { SERVER_URL } from "../lib/constants.js";
