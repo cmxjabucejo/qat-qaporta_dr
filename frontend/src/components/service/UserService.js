@@ -1,4 +1,5 @@
 // src/service/UserService.js
+import { useCsrfStore } from "../../store/csrfStore";
 import { SERVER_URL } from "../lib/constants";
 
 /*
@@ -112,6 +113,9 @@ class UserService {
       const res = await fetch(`${this.BASE_URL}/api/logout`, {
         method: "POST",
         credentials: "include",
+        headers: {
+          "X-CSRF-Token": useCsrfStore.getState().csrfToken,
+        },
       });
 
       // Optional debug

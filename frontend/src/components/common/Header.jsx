@@ -132,6 +132,9 @@ const Header = ({ pageTitle = "Dashboard" }) => {
       await fetch(`${SERVER_URL}/api/logout`, {
         method: "POST",
         credentials: "include",
+        headers: {
+          "X-CSRF-Token": csrfToken,
+        },
       });
 
       UserService.logout(); // clear localStorage

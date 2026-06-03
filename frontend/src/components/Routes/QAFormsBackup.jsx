@@ -7,6 +7,7 @@ import { SERVER_URL } from "../lib/constants.js";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { api } from "../lib/axiosInterceptor.js";
+import { useCsrfStore } from "../../store/csrfStore.js";
 
 const QAForms = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -40,6 +41,7 @@ const QAForms = () => {
   const [questions, setQuestions] = useState([]);
   const [responses, setResponses] = useState([]);
   const [comments, setComments] = useState([]);
+  const { csrfToken } = useCsrfStore();
 
   useEffect(() => {
     const storedUserId = localStorage.getItem("userid");
@@ -52,6 +54,9 @@ const QAForms = () => {
     try {
       const response = await fetch(`${SERVER_URL}/api/employees/accountList`, {
         credentials: "include",
+        headers: {
+          "X-CSRF-Token": csrfToken,
+        },
       });
 
       if (!response.ok) {
