@@ -10,7 +10,7 @@ const validator = require("validator");
 
 // POST /api/admin/add-employee
 router.post(
-  "/add-employee",
+  "/admin/add-employee",
   requireAuth,
   requireRole(...adminRoles),
   async (req, res) => {
@@ -112,7 +112,7 @@ router.post(
 );
 
 router.put(
-  "/update-employee",
+  "/admin/update-employee",
   requireAuth,
   requireRole(...adminRoles),
   async (req, res) => {

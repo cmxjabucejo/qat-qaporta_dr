@@ -30,7 +30,7 @@ const { generateCsrfToken, doubleCsrfProtection } = doubleCsrf({
   cookieOptions: {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
     path: "/",
   },
   size: 64,
@@ -197,7 +197,7 @@ async function startServer() {
         cookie: {
           httpOnly: true,
           secure: process.env.NODE_ENV === "production",
-          sameSite: "strict", //"lax"
+          sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
           maxAge: 1000 * 60 * 60 * 12,
           path: "/",
         },
@@ -298,7 +298,7 @@ async function startServer() {
 ========================================
 */
     app.use("/api", require("./services/authOtpAPI"));
-
+    app.use("/api", require("./services/registrationAPI"));
     /*
 ========================================
 📡 API ROUTES
@@ -310,14 +310,13 @@ async function startServer() {
     app.use("/api", require("./services/qaFormsAPI"));
     app.use("/api", require("./services/qaAuditAPI"));
     app.use("/api", require("./services/trainingAPI"));
-    app.use("/api", require("./services/registrationAPI"));
 
     /*
 ========================================
 👤 ADMIN
 ========================================
 */
-    app.use("/api/admin", require("./services/useradminAPI"));
+    app.use("/api", require("./services/useradminAPI"));
 
     /*
 ========================================
