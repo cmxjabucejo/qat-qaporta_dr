@@ -133,6 +133,7 @@ class UserService {
       localStorage.removeItem("userLastname");
       localStorage.removeItem("user_access_level");
       localStorage.removeItem("user_status");
+      localStorage.clear();
 
       this.clearPendingUser();
     }

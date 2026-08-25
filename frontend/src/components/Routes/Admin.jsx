@@ -59,8 +59,6 @@ const Admin = ({ user }) => {
   useEffect(() => {
     if (!user) return;
 
-    console.log("✅ ADMIN USER:", user);
-
     const id = user.email || user.userEmail || "";
     const name =
       user.fullName ||
@@ -227,11 +225,11 @@ const Admin = ({ user }) => {
 
   return (
     <div className="flex flex-col h-screen bg-gray-100">
-      <Header userName={userName} userid={userId} pageTitle="Admin Panel" />
+      <Header user={user} pageTitle="Admin Panel" />
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
         <div className="relative h-full">
-          <Sidebar isCollapsed={isSidebarCollapsed} />
+          <Sidebar isCollapsed={isSidebarCollapsed} user={user} />
           <button
             className="absolute top-1/2 right-[-8px] bg-gray-800 text-white p-2 rounded transform -translate-y-1/2 mr-2"
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}

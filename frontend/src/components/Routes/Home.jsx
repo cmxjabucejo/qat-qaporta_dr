@@ -32,7 +32,7 @@ const Home = ({ user }) => {
   const [formNameOptions, setFormNameOptions] = useState([]);
   const [formNameFilter, setFormNameFilter] = useState(""); // "" = All Forms
   const [formNameQuery, setFormNameQuery] = useState(""); // free-typed query
-  const userRole = UserService.getCurrentUser()?.user_access_level;
+  const userRole = user?.userLevel;
 
   // inside Home component:
   const pollRef = useRef(null);
@@ -58,7 +58,6 @@ const Home = ({ user }) => {
 
         if (data.success && data.user) {
           const u = data.user;
-          console.log("u", u);
 
           setUserId(u.email || u.userEmail);
           setUserName(u.NAME || u.fullName);
@@ -89,8 +88,6 @@ const Home = ({ user }) => {
       const data = await res.json();
 
       if (Array.isArray(data)) {
-        console.log(`🔄 Server returned ${data.length} audit row(s).`);
-
         setRows(data);
 
         // ✅ reapply filters
@@ -247,8 +244,6 @@ const Home = ({ user }) => {
         filtered = [];
       }
     }
-
-    console.log(`📊 Displaying ${filtered.length} row(s) in the table.`);
     setFilteredRows(filtered);
     setLoading(false);
   };
@@ -386,11 +381,11 @@ const Home = ({ user }) => {
 
   return (
     <div className="flex flex-col h-screen bg-gray-100">
-      <Header pageTitle="Dashboard" />
+      <Header pageTitle="Dashboard" user={user} />
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
         <div className="relative h-full">
-          <Sidebar isCollapsed={isSidebarCollapsed} />
+          <Sidebar isCollapsed={isSidebarCollapsed} user={user} />
           <button
             className="absolute top-1/2 right-[-8px] bg-gray-800 text-white p-2 rounded transform -translate-y-1/2 mr-2"
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}

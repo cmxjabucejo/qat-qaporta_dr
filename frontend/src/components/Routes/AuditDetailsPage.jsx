@@ -34,7 +34,7 @@ const parseFormDetails = (details = {}) => {
   return map;
 };
 
-const AuditDetailsPage = () => {
+const AuditDetailsPage = ({ user }) => {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -264,7 +264,7 @@ const AuditDetailsPage = () => {
 
   return (
     <div className="flex flex-col h-screen bg-gray-100">
-      <Header userName={userName} userid={userid} pageTitle="Audit Details" />
+      <Header user={user} pageTitle="Audit Details" />
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
         <div className="relative h-full">

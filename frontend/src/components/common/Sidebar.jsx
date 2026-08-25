@@ -4,7 +4,7 @@ import UserService from "../service/UserService.js";
 import "./Sidebar.css";
 import "../../index.css";
 
-const Sidebar = ({ isCollapsed }) => {
+const Sidebar = ({ isCollapsed, user }) => {
   const [showLinks, setShowLinks] = useState(false);
   const [role, setRole] = useState("");
 
@@ -14,8 +14,7 @@ const Sidebar = ({ isCollapsed }) => {
   ========================================
   */
   useEffect(() => {
-    const user = UserService.getCurrentUser();
-    setRole(user?.user_access_level || "");
+    setRole(user.userLevel);
   }, []);
 
   /*

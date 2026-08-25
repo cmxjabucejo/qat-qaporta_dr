@@ -109,8 +109,6 @@ const QAForms = ({ user }) => {
   useEffect(() => {
     if (!user) return;
 
-    console.log("✅ USER FROM APP:", user);
-
     // ✅ ID
     setUserId(user.email || user.userEmail || "");
 
@@ -124,8 +122,6 @@ const QAForms = ({ user }) => {
       "";
 
     setUserName(finalName);
-
-    console.log("🔥 FINAL EVALUATOR:", finalName);
 
     // load data AFTER user is ready
     fetchData();
@@ -214,8 +210,6 @@ const QAForms = ({ user }) => {
           : [];
 
       setAllEmployees(employees);
-
-      console.log("✅ Employees loaded:", employees.length);
     } catch (error) {
       console.error("❌ Error fetching employees:", error);
       setAllEmployees([]); // fallback
@@ -546,7 +540,6 @@ const QAForms = ({ user }) => {
 
       toast.success(`✅ QA Audit saved. ${parts.join(" and ")}.`);
       resetForm();
-      console.log("✅ Saved audit:", data); // id, url, notified
     } catch (error) {
       console.error("❌ Save Error:", error);
 
@@ -632,7 +625,7 @@ const QAForms = ({ user }) => {
       <div className="flex flex-1 overflow-hidden min-h-0">
         {/* Sidebar */}
         <div className="relative h-full">
-          <Sidebar isCollapsed={isSidebarCollapsed} />
+          <Sidebar isCollapsed={isSidebarCollapsed} user={user} />
           <button
             className="absolute top-1/2 right-[0px] bg-gray-800 text-white p-2 rounded transform -translate-y-1/2"
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}

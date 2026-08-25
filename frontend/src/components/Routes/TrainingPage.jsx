@@ -13,7 +13,7 @@ import EditTrainingModal from "./EditTrainingModal.jsx";
 import NewTrainingRequestModal from "./NewTrainingRequestModal";
 import { api } from "../lib/axiosInterceptor.js";
 
-const TrainingPage = () => {
+const TrainingPage = (user) => {
   const navigate = useNavigate();
   const [userid, setUserId] = useState("");
   const [userName, setUserName] = useState("");
@@ -126,7 +126,7 @@ const TrainingPage = () => {
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
         <div className="relative h-full">
-          <Sidebar isCollapsed={isSidebarCollapsed} />
+          <Sidebar isCollapsed={isSidebarCollapsed} user={user} />
           <button
             className="absolute top-1/2 right-[-8px] bg-gray-800 text-white p-2 rounded transform -translate-y-1/2 mr-2"
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}

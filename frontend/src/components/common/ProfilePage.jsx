@@ -3,23 +3,7 @@ import "./ProfilePage.css"; // Add custom styling here
 import cmxLogo from "../../assets/cmxlogo-removebg-preview.png";
 import UserService from "../service/UserService"; // ✅ Import UserService
 
-const UserProfileModal = ({ isOpen, onClose }) => {
-  // State for user details
-  const [userName, setUserName] = useState("");
-  const [userEmail, setUserEmail] = useState("");
-  const [userRole, setUserRole] = useState("");
-
-  useEffect(() => {
-    // ✅ Load values via UserService instead of localStorage directly
-    const name = localStorage.getItem("name") || "N/A";
-    const email = localStorage.getItem("userid") || "N/A";
-    const role = localStorage.getItem("USER_ROLE") || "N/A"; // fallback if not present
-
-    setUserName(name);
-    setUserEmail(email);
-    setUserRole(role);
-  }, []);
-
+const UserProfileModal = ({ isOpen, onClose, user }) => {
   if (!isOpen) return null;
 
   return (
@@ -34,15 +18,17 @@ const UserProfileModal = ({ isOpen, onClose }) => {
         <div className="user-details">
           <div className="detail-row">
             <div className="detail-title">NAME:</div>
-            <div className="detail-value">{userName}</div>
+            <div className="detail-value">{user.fullName}</div>
           </div>
           <div className="detail-row">
             <div className="detail-title">EMAIL:</div>
-            <div className="detail-value">{userEmail}</div>
+            <div className="detail-value">{user.userEmail}</div>
           </div>
           <div className="detail-row">
             <div className="detail-title">ACCESS LEVEL:</div>
-            <div className="detail-value">{(userRole || "").toUpperCase()}</div>
+            <div className="detail-value">
+              {(user.userLevel || "").toUpperCase()}
+            </div>
           </div>
         </div>
         <button className="close-btn" onClick={onClose}>

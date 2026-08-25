@@ -31,7 +31,7 @@ const LogoutModal = ({ isVisible, onConfirm, onCancel }) => {
   );
 };
 
-const Header = ({ pageTitle = "Dashboard" }) => {
+const Header = ({ pageTitle = "Dashboard", user: currentUser }) => {
   const navigate = useNavigate();
   const [isHovered, setIsHovered] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -41,85 +41,10 @@ const Header = ({ pageTitle = "Dashboard" }) => {
   // const [userRole, setUserRole] = useState("");
   // const [userId, setUserId] = useState("");
 
-  const [user, setUser] = useState({
-    name: "User",
-    email: "",
-    role: "",
-  });
-
-  // useEffect(() => {
-  //   // Retrieve stored values from localStorage
-  //   const storedUserRole = localStorage.getItem("role");
-  //   const storedUserId = localStorage.getItem("userid");
-
-  //   if (storedUserRole) setUserRole(storedUserRole);
-  //   if (storedUserId) setUserId(storedUserId);
-  // }, []);
-
-  /*
-  ========================================
-  👤 LOAD USER FROM SESSION STORAGE
-  ========================================
-  */
-  useEffect(() => {
-    const currentUser = UserService.getCurrentUser();
-
-    if (currentUser) {
-      const fullName = `${currentUser.firstname || ""} ${
-        currentUser.lastname || ""
-      }`.trim();
-
-      setUser({
-        name: fullName || "User",
-        email: currentUser.email,
-        role: currentUser.user_access_level || "User",
-      });
-    }
-  }, []);
-
-  /*
-  ========================================
-  🔐 CHANGE PASSWORD (OTP)
-  ========================================
-  */
-  const handleNavigateWithOTP = async () => {
-    if (isProcessing) return;
-
-    setIsProcessing(true);
-
-    try {
-      const res = await fetch(`${SERVER_URL}/api/sendOTP`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": csrfToken,
-        },
-        credentials: "include",
-        body: JSON.stringify({
-          emailAddress: user.email,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || "Failed to send OTP");
-      }
-
-      // store challenge
-      localStorage.setItem("pendingChallengeId", data.challengeId);
-      localStorage.setItem("pendingEmail", user.email);
-      localStorage.setItem("pendingExpiryAt", data.expiresAt);
-
-      navigate("/OtpVerification", {
-        state: { emailAddress: user.email },
-      });
-    } catch (err) {
-      console.error("OTP error:", err);
-      alert("Failed to send OTP.");
-    } finally {
-      setIsProcessing(false);
-    }
+  const user = {
+    name: currentUser?.firstName + " " + currentUser?.lastName || "User",
+    email: currentUser?.userEmail || "",
+    role: currentUser?.userLevel || "User",
   };
 
   /*
@@ -227,16 +152,10 @@ UI (SESSION-BASED)
                 My Profile
               </div>
 
-              <div
-                className={`user-option ${isProcessing ? "disabled" : ""}`}
-                onClick={() => !isProcessing && handleNavigateWithOTP()}
-              >
-                {isProcessing ? "Requesting..." : "Change Password"}
-              </div>
-
               <UserProfileModal
                 isOpen={isModalOpen}
                 onClose={() => setModalOpen(false)}
+                user={currentUser}
               />
             </div>
           )}

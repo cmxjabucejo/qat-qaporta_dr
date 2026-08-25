@@ -87,8 +87,6 @@ const FormCreator = ({ user }) => {
 
       setRows(deduped);
       setFilteredRows(deduped);
-
-      console.log("✅ QA Forms loaded:", deduped.length);
     } catch (error) {
       console.error("❌ Error fetching QA forms:", error);
       toast.error("Failed to fetch QA forms");
@@ -107,8 +105,6 @@ const FormCreator = ({ user }) => {
   useEffect(() => {
     if (!user) return;
 
-    console.log("✅ FormCreator USER:", user);
-
     // ✅ ID
     setUserId(user.email || user.userEmail || "");
 
@@ -121,8 +117,6 @@ const FormCreator = ({ user }) => {
       "";
 
     setUserName(finalName);
-
-    console.log("🔥 FormCreator NAME:", finalName);
 
     // fetch data AFTER user is ready
     fetchData();
@@ -170,11 +164,11 @@ const FormCreator = ({ user }) => {
 
   return (
     <div className="flex flex-col h-screen bg-gray-100">
-      <Header userName={userName} userid={userid} pageTitle="Dashboard" />
+      <Header user={user} pageTitle="Dashboard" />
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
         <div className="relative h-full">
-          <Sidebar isCollapsed={isSidebarCollapsed} />
+          <Sidebar isCollapsed={isSidebarCollapsed} user={user} />
           <button
             className="absolute top-1/2 right-[-8px] bg-gray-800 text-white p-2 rounded transform -translate-y-1/2 mr-2"
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
