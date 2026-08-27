@@ -620,7 +620,7 @@ const QAForms = ({ user }) => {
 
   return (
     <div className="flex flex-col h-screen bg-gray-100">
-      <Header userName={userName} userid={userid} pageTitle="QA Forms" />
+      <Header user={user} pageTitle="QA Forms" />
 
       <div className="flex flex-1 overflow-hidden min-h-0">
         {/* Sidebar */}
@@ -1130,6 +1130,14 @@ const QAForms = ({ user }) => {
                     </div>
                   );
                 })()}
+              {!isFormGenerated && (
+                <div className="flex items-center justify-center w-full h-full">
+                  <p className="text-gray-400 text-lg">
+                    Please select a QA Form, Agent, and Evaluation Type to
+                    generate the form.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>

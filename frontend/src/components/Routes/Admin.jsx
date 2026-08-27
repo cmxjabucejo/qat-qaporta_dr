@@ -27,6 +27,7 @@ const Admin = ({ user }) => {
     employeestatus: "",
   });
 
+  const [openEmployeeModal, setOpenEmployeeModal] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [userId, setUserId] = useState("");
   const [userName, setUserName] = useState("");
@@ -252,120 +253,144 @@ const Admin = ({ user }) => {
           {/* Two Column Layout */}
           <div className="flex flex-col lg:flex-row gap-6">
             {/* Add Employee Form */}
-            <div className="w-full lg:w-1/4 bg-white p-6 rounded shadow-md">
-              <h2 className="text-xl font-bold mb-4">Add New Employee</h2>
-              <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4">
-                {[
-                  "employeeid",
-                  "firstname",
-                  "middlename",
-                  "lastname",
-                  "email",
-                  "phone_num",
-                  "l1_manager_name",
-                  "supervisorid",
-                  "position",
-                  "account",
-                  "lob",
-                  "hiredate",
-                  "user_role", // Added here
-                  "employeestatus",
-                ].map((field) => (
-                  <div key={field}>
-                    <label className="block text-sm font-medium text-gray-700 capitalize mb-1">
-                      {fieldLabelMap[field] || field}
-                      {(field === "email" ||
-                        field === "firstname" ||
-                        field === "lastname" ||
-                        field === "employeeid") && (
-                        <span className="text-red-500"> *</span>
-                      )}
-                    </label>
-
-                    {field === "user_role" ? (
-                      <select
-                        name="user_role"
-                        value={formData.user_role || ""}
-                        onChange={handleChange}
-                        className="block w-full border border-gray-300 rounded-md px-3 py-2 shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                        required
-                      >
-                        <option value="">Select Role</option>
-                        <option value="Admin">Admin</option>
-                        <option value="Manager">Manager</option>
-                        <option value="QA">QA</option>
-                        <option value="TL">Team Lead</option>
-                        <option value="Agent">Agent</option>
-                      </select>
-                    ) : field === "employeestatus" ? (
-                      <select
-                        name={field}
-                        value={formData[field]}
-                        onChange={handleChange}
-                        className="block w-full border border-gray-300 rounded-md px-3 py-2 shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                        required
-                      >
-                        <option value="">Select Status</option>
-                        <option value="Regular">Regular</option>
-                        <option value="Probationary">Probationary</option>
-                      </select>
-                    ) : field === "phone_num" ? (
-                      <div className="flex items-center border border-gray-300 rounded-md px-3 py-2 bg-white shadow-sm focus-within:ring-2 focus-within:ring-blue-500 w-full">
-                        <img
-                          src="https://flagcdn.com/w40/do.png"
-                          alt="DO Flag"
-                          className="w-5 h-5 mr-2"
-                        />
-                        <span className="mr-2 text-gray-700 text-sm">+1</span>
-                        <input
-                          type="tel"
-                          name="phone_num"
-                          value={formData.phone_num}
-                          onChange={(e) => {
-                            const input = e.target.value.replace(/\D/g, "");
-                            if (input.length <= 10) {
-                              setFormData((prev) => ({
-                                ...prev,
-                                phone_num: input,
-                              }));
-                            }
-                          }}
-                          className="flex-1 min-w-0 outline-none text-sm"
-                          // placeholder="8091234567"
-                          required
-                        />
-                      </div>
-                    ) : (
-                      <input
-                        type={field === "hiredate" ? "date" : "text"}
-                        name={field}
-                        value={formData[field]}
-                        onChange={handleChange}
-                        className="block w-full border border-gray-300 rounded-md px-3 py-2 shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                        required={
-                          field === "email" ||
-                          field === "firstname" ||
-                          field === "lastname" ||
-                          field === "employeeid"
-                        }
-                      />
-                    )}
-                  </div>
-                ))}
-                <div className="col-span-full text-right">
-                  <button
-                    type="submit"
-                    className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700"
+            {openEmployeeModal && (
+              <div className="fixed top-0 left-0 w-full h-full bg-black bg-opacity-50 z-50 flex items-center justify-center">
+                <div className="h-[80%] w-[90%] lg:w-1/2 max-w-[600px] bg-white p-6 rounded shadow-md overflow-y-scroll">
+                  <h2 className="text-xl font-bold mb-4">Add New Employee</h2>
+                  <form
+                    onSubmit={handleSubmit}
+                    className="grid grid-cols-1 gap-4"
                   >
-                    Add Employee
-                  </button>
+                    {[
+                      "employeeid",
+                      "firstname",
+                      "middlename",
+                      "lastname",
+                      "email",
+                      "phone_num",
+                      "l1_manager_name",
+                      "supervisorid",
+                      "position",
+                      "account",
+                      "lob",
+                      "hiredate",
+                      "user_role", // Added here
+                      "employeestatus",
+                    ].map((field) => (
+                      <div key={field}>
+                        <label className="block text-sm font-medium text-gray-700 capitalize mb-1">
+                          {fieldLabelMap[field] || field}
+                          {(field === "email" ||
+                            field === "firstname" ||
+                            field === "lastname" ||
+                            field === "employeeid") && (
+                            <span className="text-red-500"> *</span>
+                          )}
+                        </label>
+
+                        {field === "user_role" ? (
+                          <select
+                            name="user_role"
+                            value={formData.user_role || ""}
+                            onChange={handleChange}
+                            className="block w-full border border-gray-300 rounded-md px-3 py-2 shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                            required
+                          >
+                            <option value="">Select Role</option>
+                            <option value="Admin">Admin</option>
+                            <option value="Manager">Manager</option>
+                            <option value="QA">QA</option>
+                            <option value="TL">Team Lead</option>
+                            <option value="Agent">Agent</option>
+                          </select>
+                        ) : field === "employeestatus" ? (
+                          <select
+                            name={field}
+                            value={formData[field]}
+                            onChange={handleChange}
+                            className="block w-full border border-gray-300 rounded-md px-3 py-2 shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                            required
+                          >
+                            <option value="">Select Status</option>
+                            <option value="Regular">Regular</option>
+                            <option value="Probationary">Probationary</option>
+                          </select>
+                        ) : field === "phone_num" ? (
+                          <div className="flex items-center border border-gray-300 rounded-md px-3 py-2 bg-white shadow-sm focus-within:ring-2 focus-within:ring-blue-500 w-full">
+                            <img
+                              src="https://flagcdn.com/w40/do.png"
+                              alt="DO Flag"
+                              className="w-5 h-5 mr-2"
+                            />
+                            <span className="mr-2 text-gray-700 text-sm">
+                              +1
+                            </span>
+                            <input
+                              type="tel"
+                              name="phone_num"
+                              value={formData.phone_num}
+                              onChange={(e) => {
+                                const input = e.target.value.replace(/\D/g, "");
+                                if (input.length <= 10) {
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    phone_num: input,
+                                  }));
+                                }
+                              }}
+                              className="flex-1 min-w-0 outline-none text-sm"
+                              // placeholder="8091234567"
+                              required
+                            />
+                          </div>
+                        ) : (
+                          <input
+                            type={field === "hiredate" ? "date" : "text"}
+                            name={field}
+                            value={formData[field]}
+                            onChange={handleChange}
+                            className="block w-full border border-gray-300 rounded-md px-3 py-2 shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                            required={
+                              field === "email" ||
+                              field === "firstname" ||
+                              field === "lastname" ||
+                              field === "employeeid"
+                            }
+                          />
+                        )}
+                      </div>
+                    ))}
+                    <div className="col-span-full text-right space-x-6">
+                      <button
+                        type="button"
+                        className="bg-red-500 text-white px-6 py-2 rounded hover:bg-red-700"
+                        onClick={() => setOpenEmployeeModal(false)}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </form>
                 </div>
-              </form>
-            </div>
+              </div>
+            )}
 
             {/* Employee List Table */}
-            <div className="w-full lg:w-4/5 bg-white p-6 rounded shadow-md overflow-auto">
-              <h2 className="text-xl font-bold mb-3">Employee List</h2>
+            <div className="w-full  bg-white p-6 rounded shadow-md overflow-auto">
+              <div className="flex items-center justify-between px-6">
+                <h2 className="text-xl font-bold mb-3">Employee List</h2>
+                <button
+                  className="bg-blue-600 rounded px-3 py-2 text-white "
+                  onClick={() => setOpenEmployeeModal(true)}
+                >
+                  Add Employee
+                </button>
+              </div>
 
               <input
                 type="text"
